@@ -3,6 +3,7 @@
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 @prefix schema: <https://schema.org/> .
 @prefix wk:     <vocab#> .
+@prefix fhir:   <http://hl7.org/fhir/> .
 
 # Workouts a person logs at the gym (the Workouts demo). The IRIs are relative: `hypersona shapes build`, `check` and
 # `publish` resolve them against the version's address, {base}/shapes/{developer}/workouts/1.0.0, and the terms
@@ -14,8 +15,15 @@
 # - A Plan is a programme of a few weeks: its workout days, the weekdays each one falls on, and for every exercise the
 #   sets, the rep range, the starting weight and the curve the load follows.
 #
-# Weights are in the unit the Exercise names (kg when it names none). Workouts are not sensitive: a heart rate or a
-# body measurement is not kept here.
+# - A BodyMeasurement is one measurement of the person, such as their body weight on a day. It follows HL7 FHIR's
+#   Observation: a LOINC code says what was measured, the value has a UCUM unit, and the time says when.
+# - An Athlete holds the person's birth date and sex, as on FHIR's Patient, and how long they have trained.
+#   Pulse uses the two to suggest a first weight on a machine it has no sets for yet.
+#
+# Weights are in the unit the Exercise names (kg when it names none).
+#
+# This material contains content from LOINC (https://loinc.org), copyright Regenstrief Institute, Inc. and the
+# LOINC Committee, available at no cost under the licence at https://loinc.org/license.
 
 <#Curve> a hsd:Enumeration ;
     rdfs:label "Curve" ;
@@ -163,4 +171,65 @@ wk:Percent rdfs:label "Percent" .
 <#PlannedExercise-curve> a hsd:Property ; rdfs:label "curve" ; hsd:path wk:curve ; hsd:enumeration <#Curve> ;
     hsd:minCount 1 ; hsd:maxCount 1 .
 <#PlannedExercise-rest> a hsd:Property ; rdfs:label "restSeconds" ; hsd:path wk:rest ; hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .
+
+# What a BodyMeasurement measured, as LOINC codes.
+<#Measured> a hsd:Enumeration ;
+    rdfs:label "Measured" ;
+    hsd:member <https://loinc.org/29463-7/>, <https://loinc.org/8302-2/> .
+# Body weight
+<https://loinc.org/29463-7/> rdfs:label "BodyWeight" .
+# Body height
+<https://loinc.org/8302-2/> rdfs:label "BodyHeight" .
+
+<#BodyMeasurement> a hsd:Shape ;
+    hsd:name "BodyMeasurement" ;
+    rdfs:label "Body measurement" ;
+    hsd:targetClass fhir:Observation ;
+    hsd:property <#BodyMeasurement-code>, <#BodyMeasurement-value>, <#BodyMeasurement-unit>,
+        <#BodyMeasurement-effective>, <#BodyMeasurement-note> .
+
+<#BodyMeasurement-code> a hsd:Property ; rdfs:label "code" ; hsd:path fhir:code ; hsd:enumeration <#Measured> ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#BodyMeasurement-value> a hsd:Property ; rdfs:label "value" ; hsd:path fhir:value ; hsd:datatype xsd:double ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+# A UCUM unit code: kg or [lb_av] for weight, cm or [in_i] for height.
+<#BodyMeasurement-unit> a hsd:Property ; rdfs:label "unit" ; hsd:path fhir:unit ; hsd:datatype xsd:string ;
+    hsd:minCount 1 ; hsd:maxCount 1 ; hsd:minLength 1 .
+# When it was measured.
+<#BodyMeasurement-effective> a hsd:Property ; rdfs:label "effective" ; hsd:path fhir:effectiveDateTime ;
+    hsd:datatype xsd:dateTime ; hsd:minCount 1 ; hsd:maxCount 1 .
+<#BodyMeasurement-note> a hsd:Property ; rdfs:label "note" ; hsd:path fhir:note ; hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+
+# FHIR's administrative gender, the sex the strength tables use. Unknown when the person would rather not say.
+<#Gender> a hsd:Enumeration ;
+    rdfs:label "Gender" ;
+    hsd:member <http://hl7.org/fhir/administrative-gender#female>, <http://hl7.org/fhir/administrative-gender#male>,
+        <http://hl7.org/fhir/administrative-gender#other>, <http://hl7.org/fhir/administrative-gender#unknown> .
+<http://hl7.org/fhir/administrative-gender#female> rdfs:label "Female" .
+<http://hl7.org/fhir/administrative-gender#male> rdfs:label "Male" .
+<http://hl7.org/fhir/administrative-gender#other> rdfs:label "Other" .
+<http://hl7.org/fhir/administrative-gender#unknown> rdfs:label "Unknown" .
+
+# How long the person has trained on machines.
+<#Experience> a hsd:Enumeration ;
+    rdfs:label "Experience" ;
+    hsd:member wk:New, wk:UnderAYear, wk:Years .
+wk:New rdfs:label "New" .
+wk:UnderAYear rdfs:label "UnderAYear" .
+wk:Years rdfs:label "Years" .
+
+<#Athlete> a hsd:Shape ;
+    hsd:name "Athlete" ;
+    rdfs:label "Athlete" ;
+    hsd:targetClass fhir:Patient ;
+    hsd:property <#Athlete-birthDate>, <#Athlete-gender>, <#Athlete-experience> .
+
+# Pulse asks for the year only and stores 1 January of it.
+<#Athlete-birthDate> a hsd:Property ; rdfs:label "birthDate" ; hsd:path fhir:birthDate ; hsd:datatype xsd:date ;
+    hsd:maxCount 1 .
+<#Athlete-gender> a hsd:Property ; rdfs:label "gender" ; hsd:path fhir:gender ; hsd:enumeration <#Gender> ;
+    hsd:maxCount 1 .
+<#Athlete-experience> a hsd:Property ; rdfs:label "experience" ; hsd:path wk:experience ; hsd:enumeration <#Experience> ;
     hsd:maxCount 1 .
