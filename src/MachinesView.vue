@@ -95,6 +95,7 @@ function remove() {
         <button v-if="editing !== 'new'" class="btn ghost danger" type="button" @click="remove">{{ confirmDelete ? 'Tap again to delete. Logged sets stay.' : 'Delete this machine' }}</button>
       </form>
     </div>
+    <p class="tiny sub tm">Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them; it reads the codes on their machines.</p>
   </main>
 </template>
 
@@ -105,4 +106,5 @@ function remove() {
 .code { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 14px; background: var(--alt); }
 .code .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .danger { color: var(--coral); align-self: center; }
+.tm { margin: 8px 4px 0; line-height: 1.4; }
 </style>

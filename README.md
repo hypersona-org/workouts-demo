@@ -50,4 +50,4 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 
 ## Licence
 
-Apache-2.0. Synthetic workouts only in examples. Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners; Pulse is not affiliated with them.
+Apache-2.0. Synthetic workouts only in examples. Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them.
