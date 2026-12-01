@@ -54,7 +54,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
       <li><Icon name="progress" /> Double progression, linear, wave or percent: pick the curve, Pulse picks today's weight.</li>
       <li><Icon name="plans" /> Plans with a weekly schedule, so Today knows what is next.</li>
     </ul>
-    <footer class="foot small mut"><span>Synthetic workouts only in examples.</span><a href="https://github.com/hypersona-org/workouts-demo">Source on GitHub</a></footer>
+    <footer class="foot small mut"><span>Synthetic workouts only in examples.</span><a href="https://github.com/hypersona-org/workouts-demo">Source on GitHub</a><span class="tm">Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them; it reads the codes on their machines.</span></footer>
   </main>
 
   <div v-else class="shell">
@@ -97,6 +97,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 .points { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .points li { display: flex; gap: 12px; align-items: flex-start; color: var(--ink); }
 .points svg { color: var(--volt); flex: none; margin-top: 1px; }
+.foot .tm { flex-basis: 100%; }
 .foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 .persona { justify-content: flex-start; gap: 8px; padding: 6px 12px 6px 6px; }
 .persona .tiny { margin-left: auto; }
