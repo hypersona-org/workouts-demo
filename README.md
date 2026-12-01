@@ -24,7 +24,7 @@ The camera needs HTTPS or `localhost`. To try it on a phone, run `npm run dev --
 
 ## The shape
 
-`shape/workouts.ttl` is the `workouts` 1.0.0 package: an `Exercise` (name, brand, line, the codes it was scanned with, muscles, weight step), a `Workout` with its `WorkoutSet`s (exercise, position, reps, weight, RPE), and a `Plan` with `PlanDay`s on weekdays and `PlannedExercise`s that carry the sets, rep range, start weight, step, rest and `Curve`. Its IRIs are relative; `hypersona.json` names the package and the CLI resolves them against the version's address, `{base}/shapes/{developer}/workouts/1.0.0`.
+`shape/workouts.ttl` is the `workouts` 1.0.0 package: an `Exercise` (name, brand, line, the codes it was scanned with, muscles, weight step), a `Workout` with its `WorkoutSet`s (exercise, position, reps, weight, RPE), a `Plan` with `PlanDay`s on weekdays and `PlannedExercise`s that carry the sets, rep range, start weight, step, rest and `Curve`, and the person's body details for a first weight. Those follow HL7 FHIR's terms: a `BodyMeasurement` is an Observation (`fhir:code` a LOINC code, `fhir:value` with a UCUM `fhir:unit`, `fhir:effectiveDateTime`), and an `Athlete` is a Patient with `fhir:birthDate` and `fhir:gender`, plus training experience. They use FHIR's terms in a flat form, not the full FHIR RDF format. Its IRIs are relative; `hypersona.json` names the package and the CLI resolves them against the version's address, `{base}/shapes/{developer}/workouts/1.0.0`.
 
 ```shell
 npx hypersona shapes build --developer laurens --base https://app.hypersona.org   # prints the Turtle it would publish
@@ -49,5 +49,7 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 - A small service worker caches the app, so it opens with no signal.
 
 ## Licence
+
+This material contains content from LOINC (https://loinc.org). LOINC is copyright Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the licence at https://loinc.org/license. HL7 and FHIR are registered trademarks of Health Level Seven International.
 
 Apache-2.0. Synthetic workouts only in examples. Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners; Pulse is not affiliated with them.
