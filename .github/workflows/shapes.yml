@@ -1,6 +1,7 @@
 # Checks the workouts shape package on pull requests and publishes it from main, on staging and production.
 # The package is described under "publish" in hypersona.json; the CLI resolves its relative IRIs against the version's
-# address. A published version never changes, so a version that is already there is left alone.
+# address. From main it is published as a draft, which only the developer's own account can use and each push replaces.
+# Running the workflow by hand with "release" fixes the draft as the published version, which never changes.
 # Secrets: HYPERSONA_PUBLISH_TOKEN (production) and HYPERSONA_STAGING_PUBLISH_TOKEN (staging), publish credentials
 # from the developer area. Variable: SHAPE_DEVELOPER, the developer name the packages are published under.
 name: Shapes
@@ -12,6 +13,11 @@ on:
   pull_request:
     paths: [shape/**, hypersona.json, src/kinds/**, .github/workflows/shapes.yml]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Fix the draft as the published version. A published version never changes.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,14 +61,18 @@ jobs:
           fi
       - name: Check
         if: env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
-        run: npx hypersona shapes check
-      - name: Publish
+        run: npx hypersona shapes check --draft
+      - name: Publish a draft
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
-        run: npx hypersona shapes publish
-      # Each instance of the service learns a new version on its own, so the files of a version published a moment
-      # ago can still answer 404 for a short while: try for up to a minute.
+        run: npx hypersona shapes publish --draft
+      - name: Release the draft
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release && env.HYPERSONA_PUBLISH_TOKEN != '' && steps.published.outputs.already != 'true'
+        run: npx hypersona shapes release
+      # Only a published version is served to everyone, so the bindings are compared once it is released. Each instance
+      # of the service learns a new version on its own, so the files of a version released a moment ago can still
+      # answer 404 for a short while: try for up to a minute.
       - name: The app's bindings match what production serves
-        if: matrix.name == 'production' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.name == 'production' && github.ref == 'refs/heads/main' && (steps.published.outputs.already == 'true' || (github.event_name == 'workflow_dispatch' && inputs.release))
         run: |
           for attempt in 1 2 3 4 5 6; do
             if npx hypersona shapes pull --developer "$SHAPE_DEVELOPER" --check; then break; fi
