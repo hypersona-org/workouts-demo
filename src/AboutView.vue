@@ -144,8 +144,9 @@ function save() {
 .year { width: 96px; text-align: center; font-size: 22px; padding: 10px 12px; border-radius: 14px; background: var(--alt); border: 1px solid transparent; }
 .year:focus { outline: none; border-color: var(--volt); }
 .group { display: flex; flex-direction: column; gap: 8px; }
-.segment.wide { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--alt); }
-.segment.wide button { padding: 10px 6px; font-size: 14px; }
+.segment.wide { display: flex; gap: 4px; padding: 6px; background: var(--alt); }
+/* Each option sizes to its label with even room around it, so a longer one like "Under a year" is not squeezed. */
+.segment.wide button { flex: 1 1 auto; min-height: 48px; padding: 14px 20px; font-size: 15px; white-space: nowrap; }
 .segment.wide button[aria-pressed='true'] { background: var(--volt); color: var(--volt-ink); font-weight: 700; }
 .note { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--alt); color: var(--mut); font-size: 13px; line-height: 1.4; }
 .note i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 999px; background: var(--sky); }
