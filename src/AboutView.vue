@@ -52,7 +52,7 @@ const weighed = computed(() => {
   return `Weighed ${d.toDateString() === new Date().toDateString() ? 'today' : 'on'} · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
 })
 
-const SEXES: { value: AthleteGender, label: string }[] = [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }, { value: 'Unknown', label: 'Rather not' }]
+const SEXES: { value: AthleteGender, label: string }[] = [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }, { value: 'Other', label: 'Other' }]
 const LEVELS: { value: AthleteExperience, label: string }[] = [{ value: 'New', label: 'New' }, { value: 'UnderAYear', label: 'Under a year' }, { value: 'Years', label: 'Years' }]
 
 const back = computed(() => (props.exerciseKey ? `#/log/${encodeURIComponent(props.exerciseKey)}` : '#/today'))
@@ -69,7 +69,7 @@ function save() {
   measure('BodyHeight', cm.value, 'cm', touched.value.cm)
   const data = {
     ...(born.value ? { birthDate: `${born.value}-01-01` } : {}),
-    ...(sex.value ? { gender: sex.value } : {}),
+    ...(sex.value ? { gender: sex.value } : {}), // tapping the chosen one again leaves it unknown
     ...(experience.value ? { experience: experience.value } : {}),
   }
   const a = props.gym.athlete.value
@@ -115,9 +115,9 @@ function save() {
       </label>
       <p v-if="!bornOk" class="notice" role="alert">That year looks off. Type the four digits, such as 1985.</p>
       <div class="group">
-        <span class="small mut strong">Sex, for the strength tables</span>
+        <span class="small mut strong">Sex, for the strength tables · optional</span>
         <div class="segment wide" role="group" aria-label="Sex">
-          <button v-for="o in SEXES" :key="o.value" type="button" :aria-pressed="sex === o.value" @click="sex = o.value">{{ o.label }}</button>
+          <button v-for="o in SEXES" :key="o.value" type="button" :aria-pressed="sex === o.value" @click="sex = sex === o.value ? 'Unknown' : o.value">{{ o.label }}</button>
         </div>
       </div>
       <div class="group">
