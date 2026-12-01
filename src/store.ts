@@ -1,0 +1,173 @@
+// Pulse's data: exercises, workouts and plans in the person's own Hypersona, typed by the workouts package on ShapeHub.
+// There is no backend: the browser talks to Hypersona directly and keeps a copy on the device, so a gym with no signal
+// still works. Writes wait and go out when the phone is back online.
+import { OAuthSession, createClient } from '@hypersona-org/sdk'
+import { openSync, type Row, type Synced } from '@hypersona-org/sdk/sync'
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
+import { exerciseShape, type Exercise } from './kinds/Exercise'
+import { planShape, type PlanDay, type PlannedExercise, type Plan } from './kinds/Plan'
+import { workoutShape, type Workout, type WorkoutSet } from './kinds/Workout'
+import { weekOf, type Session } from './curves'
+
+export type { Exercise, Plan, PlanDay, PlannedExercise, Workout, WorkoutSet }
+
+export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
+
+export const session = new OAuthSession({
+  issuer: BASE,
+  clientId: import.meta.env.VITE_CLIENT_ID,
+  redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href, // "/" locally, "/workouts-demo/" on Pages
+  store: localStorage, // an installed app stays connected between visits to the gym
+  // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
+  access: [{
+    datatypes: [exerciseShape.iri, workoutShape.iri, planShape.iri],
+    actions: ['read', 'create', 'modify', 'delete'],
+    purpose: 'Log your workouts, the machines you use and your training plans in your own Hypersona',
+  }],
+})
+
+type Rows<T> = ShallowRef<Row<T>[]>
+
+export interface Gym {
+  name: string
+  exercises: Synced<Exercise>
+  workouts: Synced<Workout>
+  plans: Synced<Plan>
+  exerciseRows: Rows<Exercise>
+  workoutRows: Rows<Workout>
+  planRows: Rows<Plan>
+  pending: ShallowRef<number>
+  /** The plan the person follows now. */
+  activePlan: ComputedRef<Row<Plan> | undefined>
+  /** The workout started and not finished yet. */
+  current: ComputedRef<Row<Workout> | undefined>
+  exercise(ref: string | undefined): Row<Exercise> | undefined
+  /** How to point at an exercise or plan from another record: its address once stored, its key before. */
+  ref(row: Row<unknown>): string
+  /** Every finished or ongoing workout's sets of one exercise, oldest first. */
+  sessions(exercise: Row<Exercise>): Session[]
+  disconnect(): Promise<void>
+}
+
+/** Finishes a sign-in that came back to the page, then opens the data, or answers undefined when not connected. */
+export async function open(onLost: () => void): Promise<Gym | undefined> {
+  if (new URLSearchParams(location.search).has('state')) {
+    await session.complete(location.href).catch(() => undefined) // a "no" on the consent screen leaves us signed out
+    history.replaceState(null, '', location.pathname)
+  }
+  const connection = session.connection()
+  // The persona's id is in its storage address: {base}/p/{persona}/storage
+  const persona = connection && /\/p\/([^/]+)\/storage$/.exec(new URL(connection.storage).pathname)?.[1]
+  if (!connection || !persona) return undefined
+
+  const client = createClient({ base: BASE, persona: decodeURIComponent(persona), auth: session })
+  const exercises = openSync(client, exerciseShape, { container: 'Exercises', onAuthRequired: onLost })
+  const workouts = openSync(client, workoutShape, { container: 'Workouts', onAuthRequired: onLost })
+  const plans = openSync(client, planShape, { container: 'Plans', onAuthRequired: onLost })
+
+  const exerciseRows = shallowRef<Row<Exercise>[]>([])
+  const workoutRows = shallowRef<Row<Workout>[]>([])
+  const planRows = shallowRef<Row<Plan>[]>([])
+  const pending = shallowRef(0)
+  const all = [exercises, workouts, plans] as const
+  const refresh = () => {
+    exerciseRows.value = [...exercises.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
+    workoutRows.value = [...workouts.rows.toArray].sort((a, b) => a.data.startTime.localeCompare(b.data.startTime))
+    planRows.value = [...plans.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
+    pending.value = all.reduce((n, s) => n + s.pending(), 0)
+    relink()
+  }
+  for (const s of all) {
+    const rows = s.rows as unknown as { subscribeChanges(cb: () => void): unknown } // one callback for three row types
+    rows.subscribeChanges(refresh)
+    s.onStatus(refresh)
+    s.ready.then(refresh)
+  }
+  addEventListener('online', () => { all.forEach((s) => s.retryNow()); refresh() })
+
+  const exercise = (ref: string | undefined) =>
+    ref === undefined ? undefined : exerciseRows.value.find((r) => r.key === ref || r.resource === ref)
+  const ref = (row: Row<unknown>) => row.resource ?? row.key
+
+  // An exercise made offline is pointed at by its key until it is stored. Once it has an address, the sets and plans
+  // that point at it are written again with the address, so other apps and agents can follow the link.
+  let relinking = false
+  function relink() {
+    if (relinking) return
+    relinking = true
+    try {
+      const moved = new Map(exerciseRows.value.filter((r) => r.resource && r.key !== r.resource).map((r) => [r.key, r.resource!]))
+      if (moved.size === 0) return
+      for (const w of workoutRows.value) {
+        if (!(w.data.sets ?? []).some((s) => moved.has(s.exercise))) continue
+        workouts.update(w.key, { sets: (w.data.sets ?? []).map((s) => ({ ...s, exercise: moved.get(s.exercise) ?? s.exercise })) })
+      }
+      for (const p of planRows.value) {
+        const days = p.data.days ?? []
+        if (!days.some((d) => (d.exercises ?? []).some((e) => moved.has(e.exercise)))) continue
+        plans.update(p.key, { days: days.map((d) => ({ ...d, exercises: (d.exercises ?? []).map((e) => ({ ...e, exercise: moved.get(e.exercise) ?? e.exercise })) })) })
+      }
+    } finally {
+      relinking = false
+    }
+  }
+
+  return {
+    name: connection.name ?? '',
+    exercises, workouts, plans, exerciseRows, workoutRows, planRows, pending,
+    activePlan: computed(() => planRows.value.find((p) => p.data.active) ?? planRows.value[0]),
+    current: computed(() => [...workoutRows.value].reverse().find((w) => !w.data.endTime)),
+    exercise,
+    ref,
+    sessions(row) {
+      const refs = new Set([row.key, row.resource].filter(Boolean))
+      return workoutRows.value
+        .map((w) => ({ date: w.data.startTime, sets: (w.data.sets ?? []).filter((s) => refs.has(s.exercise)).sort((a, b) => a.position - b.position) }))
+        .filter((s) => s.sets.length > 0)
+    },
+    async disconnect() {
+      await Promise.all(all.map((s) => s.disconnect()))
+      session.disconnect()
+    },
+  }
+}
+
+// The plan, in time.
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+/** ISO weekday, 1 is Monday. */
+export const isoDay = (d: Date) => ((d.getDay() + 6) % 7) + 1
+export const weekdayName = (n: number) => WEEKDAYS[(n - 1 + 7) % 7]
+
+/** The plan's workout day that falls on a date. */
+export function dayOn(plan: Plan | undefined, date: Date): PlanDay | undefined {
+  return plan?.days?.find((d) => d.weekdays?.includes(isoDay(date)))
+}
+
+/** The next planned workout day from a date on, within a week. */
+export function nextDay(plan: Plan | undefined, from: Date): { day: PlanDay, date: Date } | undefined {
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(from)
+    date.setDate(from.getDate() + i)
+    const day = dayOn(plan, date)
+    if (day) return { day, date }
+  }
+  return undefined
+}
+
+export function planWeek(plan: Plan | undefined, date = new Date()): number {
+  return weekOf(plan?.startDate, date)
+}
+
+/** Monday of the week a date is in. */
+export function monday(date: Date): Date {
+  const d = new Date(date)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - (isoDay(d) - 1))
+  return d
+}
+
+export const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+
+export const ordered = <T extends { position: number }>(items: T[] | undefined): T[] =>
+  [...(items ?? [])].sort((a, b) => a.position - b.position)

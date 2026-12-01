@@ -1,0 +1,166 @@
+@prefix hsd:    <https://hypersona.org/sdk/domain#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema: <https://schema.org/> .
+@prefix wk:     <vocab#> .
+
+# Workouts a person logs at the gym (the Workouts demo). The IRIs are relative: `hypersona shapes build`, `check` and
+# `publish` resolve them against the version's address, {base}/shapes/{developer}/workouts/1.0.0, and the terms
+# against {base}/shapes/{developer}/workouts/vocab#, so the same file publishes to staging and production.
+#
+# - An Exercise is one thing a person does: a machine in the gym (a Technogym arm curl), or a free exercise (a barbell
+#   squat). It keeps the codes printed on the machine, so a scan finds it again, and how much the weight goes up by.
+# - A Workout is one visit: when it started and ended, which plan day it followed, and the sets, in order.
+# - A Plan is a programme of a few weeks: its workout days, the weekdays each one falls on, and for every exercise the
+#   sets, the rep range, the starting weight and the curve the load follows.
+#
+# Weights are in the unit the Exercise names (kg when it names none). Workouts are not sensitive: a heart rate or a
+# body measurement is not kept here.
+
+<#Curve> a hsd:Enumeration ;
+    rdfs:label "Curve" ;
+    hsd:member wk:DoubleProgression, wk:Linear, wk:Wave, wk:Percent .
+# Reps climb to the top of the range first, then the weight goes up by the increment and reps start low again.
+wk:DoubleProgression rdfs:label "DoubleProgression" .
+# The weight goes up by the increment every session.
+wk:Linear rdfs:label "Linear" .
+# Three weeks heavier, then one lighter week, starting each wave a little above the last.
+wk:Wave rdfs:label "Wave" .
+# The weight goes up by a percentage every week.
+wk:Percent rdfs:label "Percent" .
+
+<#Exercise> a hsd:Shape ;
+    hsd:name "Exercise" ;
+    rdfs:label "Exercise" ;
+    hsd:targetClass wk:Exercise ;
+    hsd:property <#Exercise-name>, <#Exercise-brand>, <#Exercise-line>, <#Exercise-code>, <#Exercise-muscle>,
+        <#Exercise-unit>, <#Exercise-increment>, <#Exercise-note>, <#Exercise-dateCreated> .
+
+<#Exercise-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ;
+    hsd:minCount 1 ; hsd:maxCount 1 ; hsd:minLength 1 .
+# The maker of the machine, such as Technogym, Precor or Life Fitness. Absent for a free exercise.
+<#Exercise-brand> a hsd:Property ; rdfs:label "brand" ; hsd:path wk:brand ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+# The maker's product line, such as Selection or Resolute.
+<#Exercise-line> a hsd:Property ; rdfs:label "line" ; hsd:path wk:line ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+# The text of a QR code on the machine, exactly as scanned, such as http://s.technogym.com/sel/arm_curl.
+<#Exercise-code> a hsd:Property ; rdfs:label "codes" ; hsd:path wk:code ; hsd:datatype xsd:string ; hsd:minLength 1 .
+<#Exercise-muscle> a hsd:Property ; rdfs:label "muscles" ; hsd:path wk:muscle ; hsd:datatype xsd:string .
+# kg or lb.
+<#Exercise-unit> a hsd:Property ; rdfs:label "unit" ; hsd:path wk:unit ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+# The smallest step the weight goes up by on this machine, such as 2.5.
+<#Exercise-increment> a hsd:Property ; rdfs:label "increment" ; hsd:path wk:increment ; hsd:datatype xsd:double ;
+    hsd:maxCount 1 .
+<#Exercise-note> a hsd:Property ; rdfs:label "notes" ; hsd:path wk:note ; hsd:datatype xsd:string .
+<#Exercise-dateCreated> a hsd:Property ; rdfs:label "dateCreated" ; hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ; hsd:maxCount 1 .
+
+<#Workout> a hsd:Shape ;
+    hsd:name "Workout" ;
+    rdfs:label "Workout" ;
+    hsd:targetClass schema:ExerciseAction ;
+    hsd:property <#Workout-name>, <#Workout-startTime>, <#Workout-endTime>, <#Workout-plan>, <#Workout-day>,
+        <#Workout-set>, <#Workout-note> .
+
+<#Workout-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+<#Workout-startTime> a hsd:Property ; rdfs:label "startTime" ; hsd:path schema:startTime ; hsd:datatype xsd:dateTime ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#Workout-endTime> a hsd:Property ; rdfs:label "endTime" ; hsd:path schema:endTime ; hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+# The Plan this workout followed, by its address.
+<#Workout-plan> a hsd:Property ; rdfs:label "plan" ; hsd:path wk:plan ; hsd:uri true ; hsd:maxCount 1 .
+# The name of the plan's workout day it followed, such as Push A.
+<#Workout-day> a hsd:Property ; rdfs:label "day" ; hsd:path wk:day ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+<#Workout-set> a hsd:Property ; rdfs:label "sets" ; hsd:path wk:set ; hsd:nodeShape <#WorkoutSet> .
+<#Workout-note> a hsd:Property ; rdfs:label "notes" ; hsd:path wk:note ; hsd:datatype xsd:string .
+
+<#WorkoutSet> a hsd:Shape ;
+    hsd:name "WorkoutSet" ;
+    rdfs:label "Set" ;
+    hsd:targetClass wk:Set ;
+    hsd:property <#WorkoutSet-exercise>, <#WorkoutSet-name>, <#WorkoutSet-position>, <#WorkoutSet-reps>,
+        <#WorkoutSet-weight>, <#WorkoutSet-unit>, <#WorkoutSet-rpe>, <#WorkoutSet-endTime> .
+
+# The Exercise, by its address.
+<#WorkoutSet-exercise> a hsd:Property ; rdfs:label "exercise" ; hsd:path wk:exercise ; hsd:uri true ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+# The exercise's name when the set was done, so the set reads on its own.
+<#WorkoutSet-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+<#WorkoutSet-position> a hsd:Property ; rdfs:label "position" ; hsd:path schema:position ; hsd:datatype xsd:integer ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#WorkoutSet-reps> a hsd:Property ; rdfs:label "reps" ; hsd:path schema:repetitions ; hsd:datatype xsd:integer ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+# Absent for a bodyweight set.
+<#WorkoutSet-weight> a hsd:Property ; rdfs:label "weight" ; hsd:path wk:weight ; hsd:datatype xsd:double ;
+    hsd:maxCount 1 .
+<#WorkoutSet-unit> a hsd:Property ; rdfs:label "unit" ; hsd:path wk:unit ; hsd:datatype xsd:string ; hsd:maxCount 1 .
+# How hard it felt, 1 to 10.
+<#WorkoutSet-rpe> a hsd:Property ; rdfs:label "rpe" ; hsd:path wk:rpe ; hsd:datatype xsd:integer ; hsd:maxCount 1 .
+<#WorkoutSet-endTime> a hsd:Property ; rdfs:label "endTime" ; hsd:path schema:endTime ; hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+
+<#Plan> a hsd:Shape ;
+    hsd:name "Plan" ;
+    rdfs:label "Plan" ;
+    hsd:targetClass schema:ExercisePlan ;
+    hsd:property <#Plan-name>, <#Plan-startDate>, <#Plan-weeks>, <#Plan-active>, <#Plan-day>, <#Plan-note>,
+        <#Plan-dateCreated> .
+
+<#Plan-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ;
+    hsd:minCount 1 ; hsd:maxCount 1 ; hsd:minLength 1 .
+<#Plan-startDate> a hsd:Property ; rdfs:label "startDate" ; hsd:path schema:startDate ; hsd:datatype xsd:dateTime ;
+    hsd:maxCount 1 .
+<#Plan-weeks> a hsd:Property ; rdfs:label "weeks" ; hsd:path wk:weeks ; hsd:datatype xsd:integer ; hsd:maxCount 1 .
+# The plan the person follows now. One at a time.
+<#Plan-active> a hsd:Property ; rdfs:label "active" ; hsd:path wk:active ; hsd:datatype xsd:boolean ; hsd:maxCount 1 .
+<#Plan-day> a hsd:Property ; rdfs:label "days" ; hsd:path wk:workoutDay ; hsd:nodeShape <#PlanDay> .
+<#Plan-note> a hsd:Property ; rdfs:label "notes" ; hsd:path wk:note ; hsd:datatype xsd:string .
+<#Plan-dateCreated> a hsd:Property ; rdfs:label "dateCreated" ; hsd:path schema:dateCreated ;
+    hsd:datatype xsd:dateTime ; hsd:maxCount 1 .
+
+<#PlanDay> a hsd:Shape ;
+    hsd:name "PlanDay" ;
+    rdfs:label "Workout day" ;
+    hsd:targetClass wk:PlanDay ;
+    hsd:property <#PlanDay-name>, <#PlanDay-position>, <#PlanDay-weekday>, <#PlanDay-exercise> .
+
+<#PlanDay-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ;
+    hsd:minCount 1 ; hsd:maxCount 1 ; hsd:minLength 1 .
+<#PlanDay-position> a hsd:Property ; rdfs:label "position" ; hsd:path schema:position ; hsd:datatype xsd:integer ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+# ISO weekdays it falls on: 1 is Monday, 7 is Sunday.
+<#PlanDay-weekday> a hsd:Property ; rdfs:label "weekdays" ; hsd:path wk:weekday ; hsd:datatype xsd:integer .
+<#PlanDay-exercise> a hsd:Property ; rdfs:label "exercises" ; hsd:path wk:planned ; hsd:nodeShape <#PlannedExercise> .
+
+<#PlannedExercise> a hsd:Shape ;
+    hsd:name "PlannedExercise" ;
+    rdfs:label "Planned exercise" ;
+    hsd:targetClass wk:PlannedExercise ;
+    hsd:property <#PlannedExercise-exercise>, <#PlannedExercise-name>, <#PlannedExercise-position>,
+        <#PlannedExercise-sets>, <#PlannedExercise-repsMin>, <#PlannedExercise-repsMax>, <#PlannedExercise-weight>,
+        <#PlannedExercise-increment>, <#PlannedExercise-percent>, <#PlannedExercise-curve>, <#PlannedExercise-rest> .
+
+<#PlannedExercise-exercise> a hsd:Property ; rdfs:label "exercise" ; hsd:path wk:exercise ; hsd:uri true ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#PlannedExercise-name> a hsd:Property ; rdfs:label "name" ; hsd:path schema:name ; hsd:datatype xsd:string ;
+    hsd:maxCount 1 .
+<#PlannedExercise-position> a hsd:Property ; rdfs:label "position" ; hsd:path schema:position ;
+    hsd:datatype xsd:integer ; hsd:minCount 1 ; hsd:maxCount 1 .
+<#PlannedExercise-sets> a hsd:Property ; rdfs:label "sets" ; hsd:path wk:sets ; hsd:datatype xsd:integer ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#PlannedExercise-repsMin> a hsd:Property ; rdfs:label "repsMin" ; hsd:path wk:repsMin ; hsd:datatype xsd:integer ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#PlannedExercise-repsMax> a hsd:Property ; rdfs:label "repsMax" ; hsd:path wk:repsMax ; hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .
+# The weight the plan starts at.
+<#PlannedExercise-weight> a hsd:Property ; rdfs:label "weight" ; hsd:path wk:weight ; hsd:datatype xsd:double ;
+    hsd:maxCount 1 .
+# How much the weight goes up by each step of the curve. The exercise's own increment when absent.
+<#PlannedExercise-increment> a hsd:Property ; rdfs:label "increment" ; hsd:path wk:increment ;
+    hsd:datatype xsd:double ; hsd:maxCount 1 .
+# For the Percent curve: how much the weight goes up each week, in percent.
+<#PlannedExercise-percent> a hsd:Property ; rdfs:label "percent" ; hsd:path wk:percent ; hsd:datatype xsd:double ;
+    hsd:maxCount 1 .
+<#PlannedExercise-curve> a hsd:Property ; rdfs:label "curve" ; hsd:path wk:curve ; hsd:enumeration <#Curve> ;
+    hsd:minCount 1 ; hsd:maxCount 1 .
+<#PlannedExercise-rest> a hsd:Property ; rdfs:label "restSeconds" ; hsd:path wk:rest ; hsd:datatype xsd:integer ;
+    hsd:maxCount 1 .

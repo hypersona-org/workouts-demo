@@ -1,0 +1,28 @@
+{
+  "name": "pulse",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pulse, a workout tracker with no backend: scan the machine, log your sets, follow the curve your load climbs. Kept in your own Hypersona.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --port 5173 --strictPort",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hypersona-org/sdk": "0.1.1",
+    "@tanstack/db": "1.0.0-rc.1.6",
+    "@tanstack/offline-transactions": "1.2.1",
+    "jsqr": "1.4.0",
+    "vue": "^3.5.25"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.1.5"
+  }
+}

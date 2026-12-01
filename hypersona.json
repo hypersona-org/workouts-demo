@@ -1,0 +1,21 @@
+{
+  "$schema": "https://hypersona.org/schemas/hypersona.json/v1.json",
+  "manifestVersion": 1,
+  "developer": "laurens",
+  "publish": {
+    "name": "workouts",
+    "version": "1.0.0",
+    "title": "Workouts",
+    "description": "Workouts a person logs at the gym: the machines they scan, every set, and plans whose load follows a chosen curve.",
+    "icon": "workouts",
+    "files": ["shape/workouts.ttl"]
+  },
+  "generate": {
+    "folder": "src/kinds",
+    "kinds": {
+      "Exercise": "workouts/Exercise",
+      "Workout": "workouts/Workout",
+      "Plan": "workouts/Plan"
+    }
+  }
+}

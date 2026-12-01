@@ -1,0 +1,53 @@
+# Pulse
+
+A workout tracker with no backend of its own, on [Hypersona](https://hypersona.org). Scan the QR code on a machine, log your sets, and follow the curve your load climbs. Your exercises, workouts and plans live in your own Hypersona, typed by a `workouts` shape package, so any app or agent you allow can read them too. It installs as an app on your phone and works at the gym without signal.
+
+- **Scan the machine.** Technogym codes (`http://s.technogym.com/{line}/{exercise}`) name the exercise, so a first scan adds it. Precor, Life Fitness, Cybex, Hammer Strength and Matrix codes do not, so Pulse asks once which machine it is and knows the code from then on.
+- **Log a set in two taps.** Weight and reps start at today's target, then at your last set. Done starts the rest timer, and the phone buzzes when it is over.
+- **Pick the curve.** Double progression, linear, wave or percent: Pulse works out today's weight from the plan and what you lifted last time, and draws where the curve leads.
+- **Plans with a schedule.** Days on weekdays, exercises with sets, rep ranges, a start weight, a step and rest. Today shows what is next.
+
+It runs at https://hypersona-org.github.io/workouts-demo/ against the production Hypersona.
+
+## Run it
+
+You need Node 22 or later and an account on [app.hypersona.org](https://app.hypersona.org).
+
+1. `git clone https://github.com/hypersona-org/workouts-demo && cd workouts-demo && npm install`
+2. Register the app in the Developer area at `https://app.hypersona.org/admin/developer`: **Register an app**, **Hypersona hosts the client ID document**, redirect URI `http://localhost:5173/`.
+3. `echo "VITE_CLIENT_ID=<the client ID it shows>" > .env`
+4. `npm run dev`, open `http://localhost:5173/` and press **Connect with Hypersona**. With nothing stored yet, **Add a sample plan** adds a push, pull, legs plan and eight weeks of made-up workouts.
+
+`npm test` runs the tests of the curves and the code reader.
+
+The camera needs HTTPS or `localhost`. To try it on a phone, run `npm run dev -- --host` behind an HTTPS tunnel, or use the Pages build.
+
+## The shape
+
+`shape/workouts.ttl` is the `workouts` 1.0.0 package: an `Exercise` (name, brand, line, the codes it was scanned with, muscles, weight step), a `Workout` with its `WorkoutSet`s (exercise, position, reps, weight, RPE), and a `Plan` with `PlanDay`s on weekdays and `PlannedExercise`s that carry the sets, rep range, start weight, step, rest and `Curve`. Its IRIs are relative; `hypersona.json` names the package and the CLI resolves them against the version's address, `{base}/shapes/{developer}/workouts/1.0.0`.
+
+```shell
+npx hypersona shapes build --developer laurens --base https://app.hypersona.org   # prints the Turtle it would publish
+npx hypersona shapes check                                                         # needs HYPERSONA_BASE_URL and HYPERSONA_PUBLISH_TOKEN
+```
+
+`.github/workflows/shapes.yml` checks the package on every pull request and publishes it from `main` to staging and production, with the publish credentials in the repository secrets. A published version never changes: to change the shape, raise the version.
+
+`src/kinds/` holds the typed bindings for the kinds under `generate` in `hypersona.json`. After a publish they come from what production serves:
+
+```shell
+npx hypersona shapes pull --base https://app.hypersona.org
+```
+
+On `main`, the workflow runs `shapes pull --check` and fails when a binding differs from what production serves.
+
+## How it works
+
+- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). The app asks once, with one purpose, to keep exercises, workouts and plans.
+- `openSync` keeps a copy on the device, shows each change at once and stores it in the background, also offline. An exercise added offline is pointed at by its key until it is stored, then sets and plans are rewritten to its address.
+- The scanner uses the browser's `BarcodeDetector` and falls back to [jsQR](https://github.com/cozmo/jsQR) where it is missing (iOS Safari).
+- A small service worker caches the app, so it opens with no signal.
+
+## Licence
+
+Apache-2.0. Synthetic workouts only in examples. Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners; Pulse is not affiliated with them.
