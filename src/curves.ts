@@ -32,6 +32,8 @@ export interface Target {
   change?: number
   /** Why, in a sentence. */
   reason: string
+  /** Where a first weight came from, when not from earlier sets. */
+  basis?: string
 }
 
 const DAY = 86_400_000

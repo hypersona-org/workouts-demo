@@ -53,6 +53,10 @@ export async function addSamples(gym: Gym): Promise<void> {
     exercise: ref(s.exercise.name), name: s.exercise.name, position: i + 1, sets: 3, repsMin: s.repsMin, repsMax: s.repsMax,
     weight: s.start, increment: s.increment, curve: s.curve, restSeconds: 90,
   }))
+  // A made-up person's body details, so About you and first weights have something to show.
+  gym.measurements.insert({ code: 'BodyWeight', value: 78, unit: 'kg', effective: new Date().toISOString() })
+  gym.measurements.insert({ code: 'BodyHeight', value: 182, unit: 'cm', effective: new Date().toISOString() })
+  if (!gym.athlete.value) gym.athletes.insert({ birthDate: '1985-01-01', gender: 'Male', experience: 'UnderAYear' })
   gym.plans.insert({
     name: 'Push, pull, legs', startDate: planStart.toISOString(), weeks: 8, active: true, dateCreated: new Date().toISOString(),
     days: DAYS.map((d, i) => ({ name: d.name, position: i + 1, weekdays: d.weekdays, exercises: planned(d.items) })),

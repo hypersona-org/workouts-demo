@@ -5,6 +5,7 @@ A workout tracker with no backend of its own, on [Hypersona](https://hypersona.o
 - **Scan the machine.** Technogym codes (`http://s.technogym.com/{line}/{exercise}`) name the exercise, so a first scan adds it. Precor, Life Fitness, Cybex, Hammer Strength and Matrix codes do not, so Pulse asks once which machine it is and knows the code from then on.
 - **Log a set in two taps.** Weight and reps start at today's target, then at your last set. Done starts the rest timer, and the phone buzzes when it is over.
 - **Pick the curve.** Double progression, linear, wave or percent: Pulse works out today's weight from the plan and what you lifted last time, and draws where the curve leads.
+- **A first weight from your body.** On a machine with no sets yet, Pulse suggests a light start from your body weight, sex, age and training experience. After one session, your own sets take over.
 - **Plans with a schedule.** Days on weekdays, exercises with sets, rep ranges, a start weight, a step and rest. Today shows what is next.
 
 It runs at https://hypersona-org.github.io/workouts-demo/ against the production Hypersona.

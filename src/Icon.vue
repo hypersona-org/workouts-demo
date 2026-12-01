@@ -7,6 +7,7 @@ const PATHS: Record<string, string> = {
   plans: 'M5 6h14M5 12h14M5 18h9',
   machines: 'M6 4v16M18 4v16M6 12h12M3 7v10M21 7v10',
   plus: 'M12 5v14M5 12h14',
+  you: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20a7 7 0 0 1 14 0',
   check: 'm5 12 4.5 4.5L19 7',
   chev: 'm9 6 6 6-6 6',
   down: 'm6 9 6 6 6-6',

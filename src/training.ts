@@ -1,6 +1,7 @@
 // Where the plan, the history and the curves meet: what an exercise asks of you today.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { DEFAULT_INCREMENT, nextTarget, topSet, type Prescription, type Session, type Target } from './curves'
+import { age, experienceShort, experienceText, startWeight, type Body } from './start'
 import { planWeek, type Exercise, type Gym, type PlannedExercise, type PlanDay } from './store'
 
 /** The exercise's place in the active plan, and the day it is on. */
@@ -24,7 +25,28 @@ export function prescription(gym: Gym, row: Row<Exercise>): Prescription {
 /** Today's target for an exercise, from sessions before today's workout. */
 export function targetFor(gym: Gym, row: Row<Exercise>, before?: string): Target {
   const history = gym.sessions(row).filter((s) => before === undefined || s.date < before)
-  return nextTarget(prescription(gym, row), history, planWeek(gym.activePlan.value?.data))
+  const p = prescription(gym, row)
+  const body = history.length === 0 && p.weight === undefined ? bodyOf(gym) : undefined
+  if (body) {
+    // No sets and no start weight in the plan: start from the body, at the top of the rep range so it is light.
+    const start = startWeight(row.data.name, body, p.increment ?? 2.5)
+    const reps = p.repsMax ?? p.repsMin
+    return {
+      weight: start.weight, reps,
+      reason: `First time here: ${start.weight} kg for ${reps}, about ${start.ratio} × your body weight ${experienceText[body.experience ?? 'New']}. Two or three reps should be left.`,
+      basis: `From About you · ${body.weight} kg, ${experienceShort[body.experience ?? 'New']}`,
+    }
+  }
+  return nextTarget(p, history, planWeek(gym.activePlan.value?.data))
+}
+
+/** What Pulse knows of the person's body, or undefined without a body weight. */
+export function bodyOf(gym: Gym): Body | undefined {
+  const w = gym.latest('BodyWeight')
+  if (!w) return undefined
+  const a = gym.athlete.value?.data
+  const kg = w.data.unit === '[lb_av]' ? w.data.value * 0.45359237 : w.data.value
+  return { weight: Math.round(kg * 10) / 10, sex: a?.gender, experience: a?.experience, age: age(a?.birthDate) }
 }
 
 /** "3 × 10–15" */

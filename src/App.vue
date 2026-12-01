@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import AboutView from './AboutView.vue'
 import Icon from './Icon.vue'
 import LogView from './LogView.vue'
 import MachinesView from './MachinesView.vue'
@@ -62,6 +63,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
       <div class="brand"><img :src="icon" width="32" height="32" alt="" />Pulse</div>
       <a v-for="t in tabs" :key="t.id" class="nav" :href="`#/${t.id}`" :aria-current="current(t.id)"><Icon :name="t.icon" />{{ t.label }}</a>
       <a class="nav" href="#/machines" :aria-current="current('machines')"><Icon name="machines" />Machines</a>
+      <a class="nav" href="#/you" :aria-current="current('you')"><Icon name="you" />About you</a>
       <div class="grow"></div>
       <a class="btn quiet block scan-side" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
       <button class="persona pill line" type="button" @click="disconnect">
@@ -75,11 +77,12 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
     <ProgressView v-else-if="page === 'progress'" :gym="gym" :exercise-key="arg" />
     <MachinesView v-else-if="page === 'machines'" :gym="gym" />
     <LogView v-else-if="page === 'log'" :gym="gym" :exercise-key="arg" />
+    <AboutView v-else-if="page === 'you'" :gym="gym" :exercise-key="arg" />
     <TodayView v-else :gym="gym" />
 
     <ScanView v-if="page === 'scan'" :gym="gym" />
 
-    <nav v-if="!['log', 'scan', 'plan'].includes(page)" class="tabbar" aria-label="Pulse">
+    <nav v-if="!['log', 'scan', 'plan', 'you'].includes(page)" class="tabbar" aria-label="Pulse">
       <a v-for="t in tabs" :key="t.id" class="tab" :href="`#/${t.id}`" :aria-current="current(t.id)" :aria-label="t.label">
         <Icon :name="t.icon" /><span class="label">{{ t.label }}</span>
       </a>
