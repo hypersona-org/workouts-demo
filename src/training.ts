@@ -1,7 +1,7 @@
 // Where the plan, the history and the curves meet: what an exercise asks of you today.
 import type { Row } from '@hypersona-org/sdk/sync'
 import { DEFAULT_INCREMENT, nextTarget, topSet, type Prescription, type Session, type Target } from './curves'
-import { age, experienceShort, experienceText, startWeight, type Body } from './start'
+import { age, experienceText, startWeight, type Body } from './start'
 import { planWeek, type Exercise, type Gym, type PlannedExercise, type PlanDay } from './store'
 
 /** The exercise's place in the active plan, and the day it is on. */
@@ -34,7 +34,7 @@ export function targetFor(gym: Gym, row: Row<Exercise>, before?: string): Target
     return {
       weight: start.weight, reps,
       reason: `First time here: ${start.weight} kg for ${reps}, about ${start.ratio} × your body weight ${experienceText[body.experience ?? 'New']}. Two or three reps should be left.`,
-      basis: `From About you · ${body.weight} kg, ${experienceShort[body.experience ?? 'New']}`,
+      basis: 'Based on your data',
     }
   }
   return nextTarget(p, history, planWeek(gym.activePlan.value?.data))
