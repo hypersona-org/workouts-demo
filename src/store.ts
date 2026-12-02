@@ -18,7 +18,7 @@ export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org
 export const session = new OAuthSession({
   issuer: BASE,
   clientId: import.meta.env.VITE_CLIENT_ID,
-  redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href, // "/" locally, "/workouts-demo/" on Pages
+  redirectUri: new URL(import.meta.env.BASE_URL, location.origin).href, // "/" locally and on https://pulse.hypersona.org
   store: localStorage, // an installed app stays connected between visits to the gym
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [{
