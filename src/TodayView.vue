@@ -61,7 +61,10 @@ void isoDay
         <span class="mut small">{{ dayLabel }}</span>
         <h1 class="display">Today</h1>
       </div>
-      <span v-if="gym.pending.value" class="pill line small" title="Saved on this phone, sent when it is back online">{{ gym.pending.value }} waiting to sync</span>
+      <div class="end">
+        <span v-if="gym.pending.value" class="pill line small" title="Saved on this phone, sent when it is back online">{{ gym.pending.value }} waiting to sync</span>
+        <a class="round you" href="#/you" aria-label="About you"><Icon name="you" :size="20" /></a>
+      </div>
     </header>
 
     <section class="week" aria-label="This week">
@@ -122,6 +125,9 @@ void isoDay
 </template>
 
 <style scoped>
+.end { display: flex; align-items: center; gap: 8px; }
+.you { text-decoration: none; color: var(--ink); }
+@media (min-width: 960px) { .you { display: none; } }
 .week { display: flex; justify-content: space-between; }
 .day { width: 46px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 16px; }
 .day .num { font-size: 20px; }

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
-import { curveName, machineLabel, minutes, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
+import { bodyOf, curveName, machineLabel, minutes, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 const row = computed(() => props.gym.exerciseRows.value.find((e) => e.key === props.exerciseKey))
@@ -22,6 +22,15 @@ const last = computed(() => {
   return sessions.at(-1)?.sets
 })
 const inc = computed(() => p.value?.increment ?? 2.5)
+
+// The first time a machine has no sets and the plan names no weight, Pulse asks once about the body, for a first weight.
+const ASKED = 'pulse.asked-about-you'
+Promise.all([props.gym.measurements.ready, props.gym.athletes.ready]).then(() => {
+  const r = row.value
+  if (!r || props.gym.sessions(r).length || p.value?.weight !== undefined || bodyOf(props.gym)) return
+  try { if (localStorage.getItem(ASKED)) return; localStorage.setItem(ASKED, '1') } catch { return }
+  location.hash = `#/you/${encodeURIComponent(r.key)}`
+}).catch(() => undefined)
 
 const kg = ref(0)
 const reps = ref(0)
@@ -89,7 +98,7 @@ function finish() {
 }
 const tile = computed(() => {
   const c = target.value?.change
-  if (c === undefined) return { big: 'New', small: 'start' }
+  if (c === undefined) return { big: 'Start', small: 'first time' }
   if (c === 0) return { big: '=', small: 'same' }
   return { big: `${c > 0 ? '+' : '−'}${weight(Math.abs(c))}`, small: 'kg' }
 })
@@ -123,7 +132,7 @@ const tile = computed(() => {
       </section>
 
       <section class="sheet now" :aria-label="`Set ${setNumber}`">
-        <div class="head"><b>Set {{ setNumber }}</b><span v-if="lastSame" class="mut small">Last time {{ weight(lastSame.weight) }} kg × {{ lastSame.reps }}</span></div>
+        <div class="head"><b>Set {{ setNumber }}</b><span v-if="lastSame" class="mut small">Last time {{ weight(lastSame.weight) }} kg × {{ lastSame.reps }}</span><a v-else-if="target.basis" class="mut small basis" :href="`#/you/${encodeURIComponent(row.key)}`">{{ target.basis }}</a></div>
         <div class="pickers">
           <div class="picker">
             <div class="top"><span>Weight</span><span>{{ row.data.unit ?? 'kg' }}</span></div>
@@ -169,13 +178,14 @@ const tile = computed(() => {
 .suggestion p { margin: 0; font-size: 14px; line-height: 1.35; }
 .badge { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; padding: 8px 10px; border-radius: 14px; background: var(--volt); color: var(--volt-ink); }
 .badge b { font-size: 22px; line-height: 1; }
-.badge small { font-size: 11px; font-weight: 600; }
+.badge small { font-size: 11px; font-weight: 600; white-space: nowrap; }
 .n { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--alt); color: var(--mut); font-weight: 700; font-size: 13px; }
 .set { font-size: 22px; font-weight: 600; }
 .x { color: var(--mut); padding: 0 4px; }
 .ok { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--volt-soft); color: var(--volt); }
 .now { padding: 16px; border-radius: 24px; outline: 1.5px solid var(--volt); display: flex; flex-direction: column; gap: 14px; }
 .now .head b { font-size: 15px; }
+.basis { text-decoration: none; }
 .pickers { display: flex; gap: 10px; }
 .rest { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: var(--alt); }
 .rest .grow { flex: 1; }

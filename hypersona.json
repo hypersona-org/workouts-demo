@@ -6,16 +6,20 @@
     "name": "workouts",
     "version": "1.0.0",
     "title": "Workouts",
-    "description": "Workouts a person logs at the gym: the machines they scan, every set, and plans whose load follows a chosen curve.",
+    "description": "Workouts a person logs at the gym: the machines they scan, every set, plans whose load follows a chosen curve, and the body measurements that suggest a first weight.",
     "icon": "workouts",
-    "files": ["shape/workouts.ttl"]
+    "files": [
+      "shape/workouts.ttl"
+    ]
   },
   "generate": {
     "folder": "src/kinds",
     "kinds": {
       "Exercise": "workouts/Exercise",
       "Workout": "workouts/Workout",
-      "Plan": "workouts/Plan"
+      "Plan": "workouts/Plan",
+      "BodyMeasurement": "workouts/BodyMeasurement",
+      "Athlete": "workouts/Athlete"
     }
   }
 }

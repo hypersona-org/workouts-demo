@@ -7,9 +7,11 @@ import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { exerciseShape, type Exercise } from './kinds/Exercise'
 import { planShape, type PlanDay, type PlannedExercise, type Plan } from './kinds/Plan'
 import { workoutShape, type Workout, type WorkoutSet } from './kinds/Workout'
+import { athleteShape, type Athlete } from './kinds/Athlete'
+import { bodyMeasurementShape, type BodyMeasurement } from './kinds/BodyMeasurement'
 import { weekOf, type Session } from './curves'
 
-export type { Exercise, Plan, PlanDay, PlannedExercise, Workout, WorkoutSet }
+export type { Athlete, BodyMeasurement, Exercise, Plan, PlanDay, PlannedExercise, Workout, WorkoutSet }
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
 
@@ -20,9 +22,9 @@ export const session = new OAuthSession({
   store: localStorage, // an installed app stays connected between visits to the gym
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [{
-    datatypes: [exerciseShape.iri, workoutShape.iri, planShape.iri],
+    datatypes: [exerciseShape.iri, workoutShape.iri, planShape.iri, bodyMeasurementShape.iri, athleteShape.iri],
     actions: ['read', 'create', 'modify', 'delete'],
-    purpose: 'Log your workouts, the machines you use and your training plans in your own Hypersona',
+    purpose: 'Log your workouts, the machines you use, your training plans and the body details that set a first weight, in your own Hypersona',
   }],
 })
 
@@ -33,10 +35,18 @@ export interface Gym {
   exercises: Synced<Exercise>
   workouts: Synced<Workout>
   plans: Synced<Plan>
+  measurements: Synced<BodyMeasurement>
+  athletes: Synced<Athlete>
   exerciseRows: Rows<Exercise>
   workoutRows: Rows<Workout>
   planRows: Rows<Plan>
   pending: ShallowRef<number>
+  /** Body weight and height, oldest first. */
+  measurementRows: Rows<BodyMeasurement>
+  /** The person's own details; Pulse keeps one. */
+  athlete: ComputedRef<Row<Athlete> | undefined>
+  /** The latest body weight and height. */
+  latest(code: BodyMeasurement['code']): Row<BodyMeasurement> | undefined
   /** The plan the person follows now. */
   activePlan: ComputedRef<Row<Plan> | undefined>
   /** The workout started and not finished yet. */
@@ -64,16 +74,22 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
   const exercises = openSync(client, exerciseShape, { container: 'Exercises', onAuthRequired: onLost })
   const workouts = openSync(client, workoutShape, { container: 'Workouts', onAuthRequired: onLost })
   const plans = openSync(client, planShape, { container: 'Plans', onAuthRequired: onLost })
+  const measurements = openSync(client, bodyMeasurementShape, { container: 'Body measurements', onAuthRequired: onLost })
+  const athletes = openSync(client, athleteShape, { container: 'Athlete', onAuthRequired: onLost })
 
   const exerciseRows = shallowRef<Row<Exercise>[]>([])
   const workoutRows = shallowRef<Row<Workout>[]>([])
   const planRows = shallowRef<Row<Plan>[]>([])
+  const measurementRows = shallowRef<Row<BodyMeasurement>[]>([])
+  const athleteRows = shallowRef<Row<Athlete>[]>([])
   const pending = shallowRef(0)
-  const all = [exercises, workouts, plans] as const
+  const all = [exercises, workouts, plans, measurements, athletes] as const
   const refresh = () => {
     exerciseRows.value = [...exercises.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
     workoutRows.value = [...workouts.rows.toArray].sort((a, b) => a.data.startTime.localeCompare(b.data.startTime))
     planRows.value = [...plans.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
+    measurementRows.value = [...measurements.rows.toArray].sort((a, b) => a.data.effective.localeCompare(b.data.effective))
+    athleteRows.value = [...athletes.rows.toArray]
     pending.value = all.reduce((n, s) => n + s.pending(), 0)
     relink()
   }
@@ -114,7 +130,9 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
 
   return {
     name: connection.name ?? '',
-    exercises, workouts, plans, exerciseRows, workoutRows, planRows, pending,
+    exercises, workouts, plans, measurements, athletes, exerciseRows, workoutRows, planRows, pending, measurementRows,
+    athlete: computed(() => athleteRows.value[0]),
+    latest: (code) => [...measurementRows.value].reverse().find((m) => m.data.code === code),
     activePlan: computed(() => planRows.value.find((p) => p.data.active) ?? planRows.value[0]),
     current: computed(() => [...workoutRows.value].reverse().find((w) => !w.data.endTime)),
     exercise,
