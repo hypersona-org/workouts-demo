@@ -32,7 +32,7 @@ npx hypersona shapes build --developer laurens --base https://app.hypersona.org 
 npx hypersona shapes check                                                         # needs HYPERSONA_BASE_URL and HYPERSONA_PUBLISH_TOKEN
 ```
 
-`.github/workflows/shapes.yml` checks the package on every pull request and publishes it from `main` to staging and production as a draft, with the publish credentials in the repository secrets. Only your own account can use a draft, and each push replaces it. Run the workflow by hand with **release** to fix the draft as the published version. A published version never changes: to change the shape after that, raise the version.
+`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. A tag `v*` releases the tested draft on both (`hypersona shapes release`), then checks that the bindings in `src/kinds/` match what production serves. The publish credentials are in the repository secrets. A published version never changes: to change the shape, raise the version.
 
 `src/kinds/` holds the typed bindings for the kinds under `generate` in `hypersona.json`. After a publish they come from what production serves:
 
