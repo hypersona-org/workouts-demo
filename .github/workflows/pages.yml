@@ -29,7 +29,6 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
           VITE_HYPERSONA: https://app.hypersona.org
           VITE_CLIENT_ID: ${{ vars.CLIENT_ID }}
       - if: github.event_name != 'pull_request'

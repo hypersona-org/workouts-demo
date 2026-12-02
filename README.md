@@ -8,7 +8,7 @@ A workout tracker with no backend of its own, on [Hypersona](https://hypersona.o
 - **A first weight from your body.** On a machine with no sets yet, Pulse suggests a light start from your body weight, sex, age and training experience. After one session, your own sets take over.
 - **Plans with a schedule.** Days on weekdays, exercises with sets, rep ranges, a start weight, a step and rest. Today shows what is next.
 
-It runs at https://hypersona-org.github.io/workouts-demo/ against the production Hypersona.
+It runs at https://pulse.hypersona.org against the production Hypersona.
 
 ## Run it
 
