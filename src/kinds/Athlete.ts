@@ -4,7 +4,6 @@
 import type { ShapeBinding } from '@hypersona-org/sdk'
 
 export type AthleteGender = "Female" | "Male" | "Other" | "Unknown"
-
 export type AthleteExperience = "New" | "UnderAYear" | "Years"
 
 export interface Athlete {
@@ -16,7 +15,7 @@ export interface Athlete {
 export const athleteShape: ShapeBinding<Athlete> = {
   package: { slug: "workouts", version: "1.0.0" },
   name: "Athlete",
-  iri: "https://app.hypersona.org/shapes/laurens/workouts/1.0.0#Athlete",
+  iri: "https://app.hypersona.org/shapes/laurens/workouts@1.0.0#Athlete",
   targetClass: "http://hl7.org/fhir/Patient",
   properties: {
     birthDate: {"iri":"http://hl7.org/fhir/birthDate","kind":"string","required":false},

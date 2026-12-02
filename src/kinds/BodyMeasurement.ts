@@ -16,7 +16,7 @@ export interface BodyMeasurement {
 export const bodyMeasurementShape: ShapeBinding<BodyMeasurement> = {
   package: { slug: "workouts", version: "1.0.0" },
   name: "BodyMeasurement",
-  iri: "https://app.hypersona.org/shapes/laurens/workouts/1.0.0#BodyMeasurement",
+  iri: "https://app.hypersona.org/shapes/laurens/workouts@1.0.0#BodyMeasurement",
   targetClass: "http://hl7.org/fhir/Observation",
   properties: {
     code: {"iri":"http://hl7.org/fhir/code","kind":"enum","required":true,"values":{"BodyWeight":"https://loinc.org/29463-7/","BodyHeight":"https://loinc.org/8302-2/"}},

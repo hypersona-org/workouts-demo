@@ -18,7 +18,7 @@ export interface Exercise {
 export const exerciseShape: ShapeBinding<Exercise> = {
   package: { slug: "workouts", version: "1.0.0" },
   name: "Exercise",
-  iri: "https://app.hypersona.org/shapes/laurens/workouts/1.0.0#Exercise",
+  iri: "https://app.hypersona.org/shapes/laurens/workouts@1.0.0#Exercise",
   targetClass: "https://app.hypersona.org/shapes/laurens/workouts/vocab#Exercise",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},

@@ -39,7 +39,7 @@ export interface Plan {
 export const planShape: ShapeBinding<Plan> = {
   package: { slug: "workouts", version: "1.0.0" },
   name: "Plan",
-  iri: "https://app.hypersona.org/shapes/laurens/workouts/1.0.0#Plan",
+  iri: "https://app.hypersona.org/shapes/laurens/workouts@1.0.0#Plan",
   targetClass: "https://schema.org/ExercisePlan",
   properties: {
     name: {"iri":"https://schema.org/name","kind":"string","required":true,"minLength":1},
