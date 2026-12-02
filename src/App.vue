@@ -9,6 +9,7 @@ import PlansView from './PlansView.vue'
 import ProgressView from './ProgressView.vue'
 import ScanView from './ScanView.vue'
 import TodayView from './TodayView.vue'
+import SignedOut from './signed-out/SignedOut.vue'
 import { open, session, type Gym } from './store'
 
 const gym = shallowRef<Gym>()
@@ -23,7 +24,6 @@ onMounted(async () => {
 })
 
 const icon = `${import.meta.env.BASE_URL}icon.svg`
-const connect = (el: unknown) => { if (el) (el as { session: unknown }).session = session }
 const part = computed(() => route.value.slice(2).split('/'))
 const page = computed(() => part.value[0] || 'today')
 const arg = computed(() => (part.value[1] ? decodeURIComponent(part.value.slice(1).join('/')) : undefined))
@@ -42,21 +42,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 <template>
   <main v-if="opening" class="page" aria-busy="true"></main>
 
-  <main v-else-if="!gym || lost" class="page welcome">
-    <img :src="icon" width="64" height="64" alt="" class="mark" />
-    <h1 class="display">{{ lost ? 'Connect again' : 'Pulse' }}</h1>
-    <p class="lede">
-      Scan the machine, log your sets, and follow the curve your weights climb. Your workouts live in your own
-      Hypersona, not on our server: this app has no backend, and it works at the gym without signal.
-    </p>
-    <div class="connect"><hypersona-connect :ref="connect"></hypersona-connect></div>
-    <ul class="points">
-      <li><Icon name="scan" /> Reads the QR codes on Technogym machines, and learns Precor and Life Fitness codes once.</li>
-      <li><Icon name="progress" /> Double progression, linear, wave or percent: pick the curve, Pulse picks today's weight.</li>
-      <li><Icon name="plans" /> Plans with a weekly schedule, so Today knows what is next.</li>
-    </ul>
-    <footer class="foot small mut"><span>Synthetic workouts only in examples.</span><a href="https://github.com/hypersona-org/workouts-demo">Source on GitHub</a><span class="tm">Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them; it reads the codes on their machines.</span></footer>
-  </main>
+  <SignedOut v-else-if="!gym || lost" :session="session" :lost="lost" />
 
   <div v-else class="shell">
     <nav class="side" aria-label="Pulse">
@@ -92,16 +78,6 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 </template>
 
 <style scoped>
-.welcome { padding-top: calc(env(safe-area-inset-top) + 56px); gap: 18px; }
-.welcome .mark { border-radius: 16px; }
-.welcome h1 { font-size: 56px; }
-.lede { font-size: 17px; color: var(--mut); margin: 0; max-width: 34em; }
-.connect { margin: 8px 0; }
-.points { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
-.points li { display: flex; gap: 12px; align-items: flex-start; color: var(--ink); }
-.points svg { color: var(--volt); flex: none; margin-top: 1px; }
-.foot .tm { flex-basis: 100%; }
-.foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 .persona { justify-content: flex-start; gap: 8px; padding: 6px 12px 6px 6px; }
 .persona .tiny { margin-left: auto; }
 .dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--coral); color: #121212; font-weight: 700; font-size: 12px; }
