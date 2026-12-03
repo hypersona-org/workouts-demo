@@ -9,7 +9,8 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --port 5173 --strictPort",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:client": "node --test scripts/client-document.check.mjs"
   },
   "dependencies": {
     "@hypersona-org/sdk": "0.3.0",
