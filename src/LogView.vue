@@ -6,7 +6,7 @@ import { ordered, type Gym } from './store'
 import { bodyOf, curveName, machineLabel, minutes, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
-const row = computed(() => props.gym.exerciseRows.value.find((e) => e.key === props.exerciseKey))
+const row = computed(() => props.gym.exercise(props.exerciseKey))
 const workout = computed(() => props.gym.current.value)
 // Opening an exercise starts a workout when none is under way.
 watch([row, workout], ([r, w]) => { if (r && !w) startWorkout(props.gym, plannedFor(props.gym, r)?.day) }, { immediate: true })

@@ -6,7 +6,7 @@ import { ordered, weekdayName, type Gym, type Plan, type PlanDay, type PlannedEx
 
 const props = defineProps<{ gym: Gym, planKey?: string }>()
 const isNew = computed(() => !props.planKey || props.planKey === 'new')
-const row = computed(() => (isNew.value ? undefined : props.gym.planRows.value.find((p) => p.key === props.planKey)))
+const row = computed(() => (isNew.value ? undefined : props.gym.planRows.value.find((p) => p.key === props.gym.plans.currentKey(props.planKey!))))
 
 // A working copy: nothing is written until Save.
 interface Draft { name: string, weeks: number, start: string, active: boolean, days: PlanDay[] }
