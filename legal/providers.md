@@ -1,0 +1,25 @@
+---
+title: "Pulse: Providers"
+nav: "Providers"
+order: 3
+version: "1.0"
+date: 2026-12-04
+status: published
+---
+
+# Pulse: Providers
+
+This is everyone outside Thundr who is involved when you use Pulse. The list is short. We tell you before we add anyone.
+
+| Company | What it does | What it sees | Where |
+| --- | --- | --- | --- |
+| GitHub, Inc., United States (GitHub Pages) | Delivers the app to your browser at pulse.hypersona.org | Your network address, the address asked for (including the one-time sign-in code the app receives when you connect it, which is useless without a secret that stays on your device) and browser details. Not your content. | United States, with transfers under the EU-US Data Privacy Framework (GitHub's parent Microsoft is certified) and the Standard Contractual Clauses |
+| Google LLC, United States (Google Fonts) | Delivers the typefaces the app shows | Your network address and browser details. Not your content. No cookies. | United States, with transfers under the EU-US Data Privacy Framework (Google LLC is certified) |
+
+GitHub works for us, under a contract, as our processor. Google Fonts is asked by your browser directly. Your workouts and body details go straight from the app to your Hypersona store. The Hypersona list of subprocessors covers that store.
+
+## Change log
+
+| Date | Change |
+| --- | --- |
+| 4 December 2026 | First version |

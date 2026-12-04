@@ -17,6 +17,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  // The legal pages are pages of their own (scripts/legal.mjs): never kept as the app's page.
+  if (url.pathname.includes('/legal/')) return
   if (request.mode === 'navigate') {
     // The page itself: the newest when online, the kept copy when not. A sign-in coming back carries a query, which
     // must reach the page, so only the path is used to find the copy.
