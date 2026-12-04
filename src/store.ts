@@ -105,17 +105,26 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); refresh() })
 
   const exercise = (ref: string | undefined) =>
-    ref === undefined ? undefined : exerciseRows.value.find((r) => r.key === ref || r.resource === ref)
+    ref === undefined ? undefined : exerciseRows.value.find((r) => r.key === exercises.currentKey(ref) || r.resource === ref)
   const ref = (row: Row<unknown>) => row.resource ?? row.key
 
-  // An exercise made offline is pointed at by its key until it is stored. Once it has an address, the sets and plans
-  // that point at it are written again with the address, so other apps and agents can follow the link.
+  // An exercise made on this device is pointed at by the key it had then until it is stored. Once it has an address,
+  // which is also its key from then on (SDK 0.4.0), the sets and plans that point at it are written again with the
+  // address, so other apps and agents can follow the link. Until then `exercises.currentKey` resolves the old key here.
   let relinking = false
   function relink() {
     if (relinking) return
     relinking = true
     try {
-      const moved = new Map(exerciseRows.value.filter((r) => r.resource && r.key !== r.resource).map((r) => [r.key, r.resource!]))
+      const pointed = [
+        ...workoutRows.value.flatMap((w) => (w.data.sets ?? []).map((s) => s.exercise)),
+        ...planRows.value.flatMap((p) => (p.data.days ?? []).flatMap((d) => (d.exercises ?? []).map((e) => e.exercise))),
+      ]
+      const moved = new Map<string, string>()
+      for (const was of new Set(pointed)) {
+        const row = exerciseRows.value.find((r) => r.key === exercises.currentKey(was))
+        if (row?.resource && row.resource !== was) moved.set(was, row.resource)
+      }
       if (moved.size === 0) return
       for (const w of workoutRows.value) {
         if (!(w.data.sets ?? []).some((s) => moved.has(s.exercise))) continue
