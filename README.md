@@ -21,7 +21,7 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 3. `echo "VITE_CLIENT_ID=<the client ID it shows>" > .env`
 4. `npm run dev`, open `http://localhost:5173/` and press **Connect with Hypersona**. With nothing stored yet, **Add a sample plan** adds a push, pull, legs plan and eight weeks of made-up workouts.
 
-`npm test` runs the tests of the curves and the code reader.
+`npm test` runs the tests of the curves and the code reader. `npm run e2e` runs the phone checks in a browser (Playwright, Chromium on a Pixel 7 screen): logging a set by typing and stepping, and no double-tap zoom. They run the app with its data kept in memory (`e2e/fake-store.ts`, swapped in by `vite.config.ts` when `PULSE_E2E` is set), so they need no Hypersona; run `npx playwright install chromium` once first.
 
 The camera needs HTTPS or `localhost`. To try it on a phone, run `npm run dev -- --host` behind an HTTPS tunnel, or use the Pages build.
 

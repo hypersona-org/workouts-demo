@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
 import { addSamples } from './samples'
 import { dayOn, isoDay, monday, nextDay, ordered, planWeek, sameDay, type Gym } from './store'
-import { minutes, scheme, startWorkout, targetFor } from './training'
+import { minutes, onMachine, scheme, startWorkout, targetFor } from './training'
 import { weight } from './curves'
 
 const props = defineProps<{ gym: Gym }>()
@@ -38,6 +38,10 @@ const muscles = computed(() => {
 })
 
 function start() {
+  // A workout under way goes back to the machine the person was on.
+  const on = onMachine(current.value?.data.startTime)
+  const machine = on && props.gym.exercise(on.exercise)
+  if (machine) { location.hash = `#/log/${encodeURIComponent(machine.key)}`; return }
   if (!current.value) startWorkout(props.gym, next.value?.day)
   const first = items.value.find((i) => i.row && !(current.value?.data.sets ?? []).some((s) => s.exercise === props.gym.ref(i.row!)))
   location.hash = first?.row ? `#/log/${encodeURIComponent(first.row.key)}` : '#/scan'

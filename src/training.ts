@@ -86,3 +86,23 @@ export function startWorkout(gym: Gym, day?: PlanDay): string {
   })
   return row.key
 }
+
+/**
+ * The machine the person is on in the workout under way, and what the pickers held there, kept on this device so that
+ * leaving the page (back, another tab, a reload) and coming back to the workout returns to the same machine and values.
+ * The workout is named by its start time, which stays the same when the server gives the row its address.
+ */
+export interface OnMachine { workout: string, exercise: string, sets: number, kg?: string, reps?: string }
+const ON_MACHINE = 'pulse.on-machine'
+
+export function onMachine(workoutStart: string | undefined): OnMachine | undefined {
+  if (!workoutStart) return undefined
+  try {
+    const saved = JSON.parse(localStorage.getItem(ON_MACHINE) ?? 'null') as OnMachine | null
+    return saved?.workout === workoutStart ? saved : undefined
+  } catch { return undefined }
+}
+
+export function keepOnMachine(value: OnMachine): void {
+  try { localStorage.setItem(ON_MACHINE, JSON.stringify(value)) } catch { /* private mode: only this visit remembers */ }
+}

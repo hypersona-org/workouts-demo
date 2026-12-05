@@ -79,7 +79,21 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
   const plans = openSync(client, planShape, { container: 'Plans', onAuthRequired: onLost })
   const measurements = openSync(client, bodyMeasurementShape, { container: 'Body measurements', onAuthRequired: onLost })
   const athletes = openSync(client, athleteShape, { container: 'Athlete', onAuthRequired: onLost })
+  return gymOf(connection.name ?? '', { exercises, workouts, plans, measurements, athletes }, () => session.disconnect())
+}
 
+/** The kinds Pulse keeps, each synced with the person's Hypersona. */
+export interface Collections {
+  exercises: Synced<Exercise>
+  workouts: Synced<Workout>
+  plans: Synced<Plan>
+  measurements: Synced<BodyMeasurement>
+  athletes: Synced<Athlete>
+}
+
+/** The views' model over the synced kinds. Exported so the browser tests can give it collections kept in memory. */
+export function gymOf(name: string, collections: Collections, signOut: () => void): Gym {
+  const { exercises, workouts, plans, measurements, athletes } = collections
   const exerciseRows = shallowRef<Row<Exercise>[]>([])
   const workoutRows = shallowRef<Row<Workout>[]>([])
   const planRows = shallowRef<Row<Plan>[]>([])
@@ -141,7 +155,7 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
   }
 
   return {
-    name: connection.name ?? '',
+    name,
     exercises, workouts, plans, measurements, athletes, exerciseRows, workoutRows, planRows, pending, measurementRows,
     athlete: computed(() => athleteRows.value[0]),
     latest: (code) => [...measurementRows.value].reverse().find((m) => m.data.code === code),
@@ -157,7 +171,7 @@ export async function open(onLost: () => void): Promise<Gym | undefined> {
     },
     async disconnect() {
       await Promise.all(all.map((s) => s.disconnect()))
-      session.disconnect()
+      signOut()
     },
   }
 }

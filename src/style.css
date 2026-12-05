@@ -22,7 +22,9 @@
   color-scheme: dark;
 }
 
-* { box-sizing: border-box; }
+/* Taps act at once and a quick second tap, such as on a +1 step, never zooms the page. Pinch zoom stays for people
+   who need it. Set on every element, as an element inside its own scroll area does not take it from the page. */
+* { box-sizing: border-box; touch-action: manipulation; }
 html, body { margin: 0; }
 body {
   background: var(--bg);
@@ -148,6 +150,7 @@ select.input { appearance: none; background-image: none; }
 .picker .top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--mut); }
 .picker .value { font: 700 48px/1 var(--display); text-align: center; font-variant-numeric: tabular-nums; width: 100%; background: none; border: 0; padding: 0; }
 .picker .value:focus { outline: none; color: var(--volt); }
+.picker .value[aria-invalid='true'] { color: var(--coral); }
 .picker .steps { display: flex; gap: 8px; }
 .picker .steps button { flex: 1; padding: 10px 0; border-radius: 999px; background: var(--raised); font: 700 18px/1 var(--display); min-height: 44px; }
 .picker .steps button:active { background: var(--volt); color: var(--volt-ink); }

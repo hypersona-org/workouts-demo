@@ -3,13 +3,21 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
-import { bodyOf, curveName, machineLabel, minutes, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
+import { bodyOf, curveName, keepOnMachine, machineLabel, minutes, onMachine, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 const row = computed(() => props.gym.exercise(props.exerciseKey))
 const workout = computed(() => props.gym.current.value)
-// Opening an exercise starts a workout when none is under way.
-watch([row, workout], ([r, w]) => { if (r && !w) startWorkout(props.gym, plannedFor(props.gym, r)?.day) }, { immediate: true })
+// Opening an exercise starts a workout when none is under way: once, and only after this device's workouts are loaded,
+// or a reload would start a second, empty workout that hides the one with the sets.
+const loaded = ref(false)
+props.gym.workouts.ready.then(() => { loaded.value = true }, () => { loaded.value = true })
+let startedHere = false
+watch([row, workout, loaded], ([r, w, l]) => {
+  if (!r || w || !l || startedHere) return
+  startedHere = true
+  startWorkout(props.gym, plannedFor(props.gym, r)?.day)
+}, { immediate: true })
 
 const planned = computed(() => (row.value ? plannedFor(props.gym, row.value) : undefined))
 const p = computed(() => (row.value ? prescription(props.gym, row.value) : undefined))
@@ -32,27 +40,55 @@ Promise.all([props.gym.measurements.ready, props.gym.athletes.ready]).then(() =>
   location.hash = `#/you/${encodeURIComponent(r.key)}`
 }).catch(() => undefined)
 
-const kg = ref(0)
-const reps = ref(0)
-// The pickers start at today's target, then at what the last set was.
-watch([target, () => done.value.length], () => {
+// The pickers hold what the person sees and types, as text, so a half-typed "62," stays on screen until it is a number.
+// They start at today's target, then at what the last set was. A sync can hand the views fresh copies of the same rows
+// at any moment, so they are reset only when the exercise or the set changes, or when the target moves before the
+// person touched them; a value the person typed or stepped to stays.
+const kgText = ref('')
+const repsText = ref('')
+const edited = ref(false)
+const start = computed(() => {
   const prev = done.value.at(-1)
-  kg.value = prev?.weight ?? target.value?.weight ?? 0
-  reps.value = prev ? prev.reps : target.value?.reps ?? 10
+  return { kg: prev?.weight ?? target.value?.weight ?? 0, reps: prev ? prev.reps : target.value?.reps ?? 10 }
+})
+watch(() => [row.value?.key, done.value.length, start.value.kg, start.value.reps] as const, (now, before) => {
+  const moved = !before || now[0] !== before[0] || now[1] !== before[1]
+  if (edited.value && !moved) return
+  edited.value = false
+  kgText.value = weight(now[2])
+  repsText.value = String(now[3])
 }, { immediate: true })
+
+// Back on this machine in the same workout, before another set was done: what the pickers held comes back.
+const kept = onMachine(workout.value?.data.startTime)
+if (kept && row.value && kept.exercise === row.value.key && kept.sets === done.value.length && kept.kg !== undefined && kept.reps !== undefined) {
+  kgText.value = kept.kg
+  repsText.value = kept.reps
+  edited.value = true
+}
+// This machine is the one the workout is on now, so Continue workout on Today opens it again.
+watch([() => workout.value?.data.startTime, () => row.value?.key, () => done.value.length, kgText, repsText, edited], ([start, key, sets]) => {
+  if (!start || !key) return
+  keepOnMachine({ workout: start, exercise: key, sets, ...(edited.value ? { kg: kgText.value, reps: repsText.value } : {}) })
+}, { immediate: true })
+
+const parsed = (text: string) => {
+  const value = Number(text.trim().replace(',', '.'))
+  return text.trim() !== '' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+const kg = computed(() => { const v = parsed(kgText.value); return v === undefined ? undefined : Math.round(v * 100) / 100 })
+const reps = computed(() => { const v = parsed(repsText.value); return v === undefined ? undefined : Math.round(v) })
 
 const setNumber = computed(() => done.value.length + 1)
 const lastSame = computed(() => last.value?.[done.value.length] ?? last.value?.at(-1))
 
 function step(which: 'kg' | 'reps', by: number) {
-  if (which === 'kg') kg.value = Math.max(0, roundTo(kg.value + by, inc.value))
-  else reps.value = Math.max(0, reps.value + by)
+  edited.value = true
+  if (which === 'kg') kgText.value = weight(Math.max(0, roundTo((kg.value ?? start.value.kg) + by, inc.value)))
+  else repsText.value = String(Math.max(0, (reps.value ?? start.value.reps) + by))
 }
-function typed(which: 'kg' | 'reps', event: Event) {
-  const value = Number((event.target as HTMLInputElement).value.replace(',', '.'))
-  if (!Number.isFinite(value) || value < 0) return
-  if (which === 'kg') kg.value = Math.round(value * 100) / 100
-  else reps.value = Math.round(value)
+function select(event: Event) {
+  (event.target as HTMLInputElement).select()
 }
 
 // Rest between sets.
@@ -69,10 +105,12 @@ const restText = computed(() => `${Math.floor(restLeft.value / 60)}:${String(res
 
 function complete() {
   const w = workout.value
-  if (!w || !row.value || reps.value < 1) return
+  const r = reps.value
+  const k = kg.value
+  if (!w || !row.value || r === undefined || r < 1 || k === undefined) return
   const sets = ordered(w.data.sets)
   props.gym.workouts.update(w.key, {
-    sets: [...sets, { exercise: ref_.value, name: row.value.data.name, position: (sets.at(-1)?.position ?? 0) + 1, reps: reps.value, weight: kg.value, unit: row.value.data.unit ?? 'kg', endTime: new Date().toISOString() }],
+    sets: [...sets, { exercise: ref_.value, name: row.value.data.name, position: (sets.at(-1)?.position ?? 0) + 1, reps: r, weight: k, unit: row.value.data.unit ?? 'kg', endTime: new Date().toISOString() }],
   })
   restUntil.value = Date.now() + restTotal.value * 1000
 }
@@ -136,16 +174,16 @@ const tile = computed(() => {
         <div class="pickers">
           <div class="picker">
             <div class="top"><span>Weight</span><span>{{ row.data.unit ?? 'kg' }}</span></div>
-            <input class="value" inputmode="decimal" :value="weight(kg)" aria-label="Weight" @change="typed('kg', $event)" />
+            <input v-model="kgText" class="value" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Weight" :aria-invalid="kg === undefined" @input="edited = true" @focus="select" />
             <div class="steps"><button type="button" @click="step('kg', -inc)">−{{ weight(inc) }}</button><button type="button" @click="step('kg', inc)">+{{ weight(inc) }}</button></div>
           </div>
           <div class="picker">
             <div class="top"><span>Reps</span><span>reps</span></div>
-            <input class="value" inputmode="numeric" :value="reps" aria-label="Reps" @change="typed('reps', $event)" />
+            <input v-model="repsText" class="value" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Reps" :aria-invalid="reps === undefined || reps < 1" @input="edited = true" @focus="select" />
             <div class="steps"><button type="button" @click="step('reps', -1)">−1</button><button type="button" @click="step('reps', 1)">+1</button></div>
           </div>
         </div>
-        <button class="btn primary block" type="button" @click="complete"><Icon name="check" :size="18" :stroke="2.6" />Done, start rest</button>
+        <button class="btn primary block" type="button" :disabled="kg === undefined || reps === undefined || reps < 1" @click="complete"><Icon name="check" :size="18" :stroke="2.6" />Done, start rest</button>
         <button v-if="done.length" class="btn ghost" type="button" @click="undo">Undo the last set</button>
       </section>
 
