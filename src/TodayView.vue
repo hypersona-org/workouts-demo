@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import DayView from './DayView.vue'
 import Icon from './Icon.vue'
 import StateChip from './StateChip.vue'
 import StateMark from './StateMark.vue'
 import { addSamples } from './samples'
-import { dayStatus } from './states'
+import { dayKey, dayStatus, workoutsOn } from './states'
 import { monday, nextDay, ordered, planWeek, sameDay, type Gym } from './store'
 import { endWorkout, minutes, onMachine, resumeHash, scheme, startWorkout, summary, targetFor } from './training'
 import { weight } from './curves'
@@ -23,15 +24,44 @@ const isToday = computed(() => next.value && sameDay(next.value.date, today))
 const dayLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
 // Figma round v141: each day of the week carries the one state mark: planned, in progress, done or missed.
+// Figma round v142: arrows and a swipe move between weeks, and a picked day shows under the strip.
+const weekOffset = ref(0)
+// The day picked in the strip; its plan and workouts show under the strip. Today shows the usual cards.
+const picked = ref<string>()
+const pickedOther = computed(() => (picked.value && picked.value !== dayKey(today) ? picked.value : undefined))
+function pick(key: string) { picked.value = picked.value === key || key === dayKey(today) ? undefined : key }
 const week = computed(() => {
   const start = monday(today)
+  start.setDate(start.getDate() + weekOffset.value * 7)
   return Array.from({ length: 7 }, (_, i) => {
     const date = new Date(start)
     date.setDate(start.getDate() + i)
     const status = dayStatus(props.gym, date, today)
-    return { letter: date.toLocaleDateString('en-GB', { weekday: 'narrow' }), n: date.getDate(), today: sameDay(date, today), state: status.state }
+    const count = workoutsOn(props.gym, date).length
+    return { letter: date.toLocaleDateString('en-GB', { weekday: 'narrow' }), n: date.getDate(), key: dayKey(date), today: sameDay(date, today), state: status.state, more: count > 1 }
   })
 })
+const weekLabel = computed(() => {
+  if (weekOffset.value === 0) return 'This week'
+  if (weekOffset.value === -1) return 'Last week'
+  if (weekOffset.value === 1) return 'Next week'
+  const first = monday(today); first.setDate(first.getDate() + weekOffset.value * 7)
+  const last = new Date(first); last.setDate(first.getDate() + 6)
+  const f = (d: Date, month: boolean) => d.toLocaleDateString('en-GB', month ? { day: 'numeric', month: 'short' } : { day: 'numeric' })
+  return `${f(first, first.getMonth() !== last.getMonth())} – ${f(last, true)}`
+})
+let touchX: number | undefined
+const swipeStart = (e: TouchEvent) => { touchX = e.touches[0]?.clientX }
+function swipeEnd(e: TouchEvent) {
+  const x = e.changedTouches[0]?.clientX
+  if (touchX === undefined || x === undefined) return
+  if (Math.abs(x - touchX) > 50) weekOffset.value += x < touchX ? 1 : -1
+  touchX = undefined
+}
+// Workouts already finished today, shown beside one under way (v142: a day can hold several).
+const todayCount = computed(() => workoutsOn(props.gym, today).length)
+const manageToday = ref(false)
+const earlierToday = computed(() => current.value ? workoutsOn(props.gym, today).filter((w) => w.data.endTime).reverse() : [])
 
 // The day the workout under way follows, else the next plan day.
 const liveDay = computed(() => current.value ? plan.value?.data.days?.find((d) => d.name === current.value?.data.day) : undefined)
@@ -89,15 +119,28 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
       </div>
     </header>
 
-    <section class="week" aria-label="This week">
-      <div v-for="d in week" :key="d.n" class="day" :class="{ today: d.today }" :data-state="d.state">
-        <span class="tiny mut">{{ d.letter }}</span>
-        <span class="num">{{ d.n }}</span>
-        <StateMark v-if="d.state" :state="d.state" :size="d.state === 'done' ? 14 : 10" />
-        <i v-else class="none"></i>
+    <section class="week-wrap" :aria-label="weekLabel" @touchstart.passive="swipeStart" @touchend="swipeEnd">
+      <div class="week-nav">
+        <button class="round small-round" type="button" aria-label="The week before" @click="weekOffset--"><Icon name="back" :size="16" /></button>
+        <button class="week-label" type="button" :disabled="weekOffset === 0" @click="weekOffset = 0; picked = undefined">{{ weekLabel }}<span v-if="weekOffset !== 0" class="mut tiny"> · back to this week</span></button>
+        <button class="round small-round" type="button" aria-label="The week after" @click="weekOffset++"><Icon name="chev" :size="16" /></button>
+      </div>
+      <div class="week">
+        <button v-for="d in week" :key="d.key" class="day" :class="{ today: d.today, picked: d.key === (pickedOther ?? dayKey(today)) }" :data-state="d.state" type="button" :aria-pressed="d.key === (pickedOther ?? dayKey(today))" :aria-label="`Show ${d.key}`" @click="pick(d.key)">
+          <span class="tiny mut">{{ d.letter }}</span>
+          <span class="num">{{ d.n }}</span>
+          <span class="marks">
+            <StateMark v-if="d.state" :state="d.state" :size="d.state === 'done' ? 14 : 10" />
+            <i v-else class="none"></i>
+            <i v-if="d.more" class="more" title="More than one workout"></i>
+          </span>
+        </button>
       </div>
     </section>
 
+    <DayView v-if="pickedOther" :gym="gym" :day="pickedOther" />
+    <DayView v-else-if="manageToday" :gym="gym" :day="dayKey(today)" select @done="manageToday = false" />
+    <template v-else>
     <section v-if="empty" class="sheet empty">
       <h2 class="display">Start with a plan</h2>
       <p class="mut" style="margin:0">Scan the first machine you use, make a plan, or look around with a sample plan and eight weeks of made-up workouts.</p>
@@ -120,6 +163,17 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
       <button class="btn ghost on-volt" type="button" @click="finish">Finish workout</button>
     </section>
 
+    <template v-if="earlierToday.length">
+      <div class="row-head"><h2 class="section">Earlier today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
+      <a v-for="w in earlierToday" :key="w.key" class="sheet earlier" :href="`#/done/${encodeURIComponent(w.key)}`">
+        <StateChip state="done" :detail="minutes(w.data.startTime, w.data.endTime)" />
+        <span class="grow strong">{{ w.data.name ?? 'Workout' }}</span>
+        <span class="mut small">{{ w.data.sets?.length ?? 0 }} sets</span>
+        <Icon name="chev" class="sub" :size="16" />
+      </a>
+    </template>
+
+    <div v-if="!current && todayCount > 1" class="row-head"><h2 class="section">{{ todayCount }} workouts today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
     <!-- Done: quiet, ink check, no volt. -->
     <a v-if="doneToday && doneSummary" class="sheet done-today" :href="`#/done/${encodeURIComponent(doneToday.key)}`">
       <div class="done-top"><StateChip state="done" :detail="doneSummary.minutes" /><span class="mut small">See workout <Icon name="chev" :size="14" /></span></div>
@@ -170,6 +224,7 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
         </a>
       </div>
     </template>
+    </template>
   </main>
 </template>
 
@@ -177,10 +232,22 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
 .end { display: flex; align-items: center; gap: 8px; }
 .you { text-decoration: none; color: var(--ink); }
 @media (min-width: 960px) { .you { display: none; } }
+.week-wrap { display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; }
+.week-nav { display: flex; align-items: center; justify-content: space-between; }
+.small-round { width: 32px; height: 32px; color: var(--mut); }
+.week-label { background: none; color: var(--ink); font-weight: 600; font-size: 14px; }
+.week-label:disabled { color: var(--mut); }
 .week { display: flex; justify-content: space-between; }
+.day { text-decoration: none; color: inherit; }
+.marks { display: flex; align-items: center; gap: 3px; height: 14px; }
+.more { width: 4px; height: 4px; border-radius: 2px; background: var(--mut); }
+.earlier { display: flex; align-items: center; gap: 10px; padding: 12px 14px; text-decoration: none; color: var(--ink); }
+.earlier .grow { flex: 1; }
 .day { width: 46px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 16px; }
 .day .num { font-size: 20px; }
-.day.today { background: var(--sheet); outline: 1px solid var(--line); }
+.day { background: none; color: inherit; font: inherit; }
+.day.today { background: var(--sheet); }
+.day.picked { outline: 1.5px solid var(--volt); background: var(--sheet); }
 .day .none { width: 14px; height: 14px; }
 .day[data-state='done'] .num { color: var(--mut); }
 .hero-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; gap: 8px; }
@@ -209,4 +276,6 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
 .empty h2 { margin: 0; }
 .row-mark { display: grid; place-items: center; width: 22px; flex: none; }
 .row.now { background: var(--volt-soft); }
+.row-head { display: flex; justify-content: space-between; align-items: baseline; }
+.link-btn { background: none; border: 0; color: var(--volt); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer; }
 </style>
