@@ -112,6 +112,19 @@ test.describe('a workout across machines', () => {
     await expect(page.getByRole('button', { name: 'Continue workout' })).toHaveCount(0)
   })
 
+  test('End workout from a machine opened by Continue does not start a new, empty workout', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    await logSet(page, '40', '10')
+    await page.getByRole('link', { name: 'Back to today' }).tap() // the machine page closes, and opens anew below
+    await page.getByRole('button', { name: 'Continue workout' }).tap()
+    await expect(page).toHaveURL(CHEST_PRESS)
+    await page.getByRole('button', { name: 'End workout' }).tap()
+    await expect(page).toHaveURL(/#\/done\//)
+    await page.getByRole('link', { name: 'Back to Today', exact: true }).tap()
+    await expect(page.getByRole('button', { name: 'Continue workout' })).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { pulse: { current: { value: unknown } } }).pulse.current.value)).toBeUndefined()
+  })
+
   test('ending a workout with no set drops it and goes back to Today', async ({ page }) => {
     await page.goto(CHEST_PRESS)
     await page.getByRole('button', { name: 'End workout' }).tap()

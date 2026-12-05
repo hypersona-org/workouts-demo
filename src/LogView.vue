@@ -12,10 +12,13 @@ const workout = computed(() => props.gym.current.value)
 // or a reload would start a second, empty workout that hides the one with the sets.
 const loaded = ref(false)
 props.gym.workouts.ready.then(() => { loaded.value = true }, () => { loaded.value = true })
-let startedHere = false
+// Settled once the workouts are loaded: either one was already under way, or this page starts it. Either way, a
+// workout that ends while this page is open (End workout) must not start another, empty one.
+let settled = false
 watch([row, workout, loaded], ([r, w, l]) => {
-  if (!r || w || !l || startedHere) return
-  startedHere = true
+  if (!r || !l || settled) return
+  settled = true
+  if (w) return
   startWorkout(props.gym, plannedFor(props.gym, r)?.day)
 }, { immediate: true })
 
