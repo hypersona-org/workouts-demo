@@ -2,8 +2,11 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
-import { isoDay, ordered, planWeek, weekdayName, type Gym, type Plan, type PlanDay } from './store'
-import { scheme } from './training'
+import StateChip from './StateChip.vue'
+import StateMark from './StateMark.vue'
+import { dayStatus, type State } from './states'
+import { isoDay, monday, ordered, planWeek, weekdayName, type Gym, type Plan, type PlanDay } from './store'
+import { minutes, scheme } from './training'
 
 const props = defineProps<{ gym: Gym }>()
 const active = computed(() => props.gym.activePlan.value)
@@ -21,8 +24,23 @@ function split(name: string): [string, string] {
 }
 const schedule = computed(() => Array.from({ length: 7 }, (_, i) => {
   const day = active.value?.data.days?.find((d) => d.weekdays?.includes(i + 1))
-  return { n: i + 1, letter: weekdayName(i + 1).slice(0, 1), day, label: day ? split(day.name) : ['Rest', ''] as [string, string] }
+  const date = new Date(monday(new Date()))
+  date.setDate(date.getDate() + i)
+  // Figma round v141: the schedule is this week's, so each cell carries where that day stands.
+  const state = day ? dayStatus(props.gym, date).state : undefined
+  return { n: i + 1, letter: weekdayName(i + 1).slice(0, 1), day, label: day ? split(day.name) : ['Rest', ''] as [string, string], state }
 }))
+
+/** A plan day's state this week: in progress first, then the next planned, then the last done, then missed. */
+const RANK: Record<State, number> = { live: 0, planned: 1, done: 2, missed: 3 }
+function weekState(d: PlanDay): { state: State, detail: string } | undefined {
+  const cells = schedule.value.filter((c) => c.day?.position === d.position && c.state)
+  const pick = cells.sort((a, b) => RANK[a.state!] - RANK[b.state!] || (a.state === 'done' ? b.n - a.n : a.n - b.n))[0]
+  if (!pick?.state) return undefined
+  const current = props.gym.current.value
+  if (pick.state === 'live' && current) return { state: 'live', detail: minutes(current.data.startTime) }
+  return { state: pick.state, detail: pick.n === todayIso ? 'today' : weekdayName(pick.n) }
+}
 
 const open = ref<number | undefined>(ordered(props.gym.activePlan.value?.data.days)[0]?.position)
 const toggle = (d: PlanDay) => { open.value = open.value === d.position ? undefined : d.position }
@@ -57,12 +75,14 @@ function activate(row: Row<Plan>) {
         <div v-if="active.data.weeks" class="bar" aria-hidden="true">
           <i v-for="w in active.data.weeks" :key="w" :class="{ done: w - 1 < week, now: w - 1 === week }"></i>
         </div>
-        <span class="small mut">Each week</span>
+        <span class="small mut">This week</span>
         <div class="days">
-          <div v-for="d in schedule" :key="d.n" class="cell" :class="{ on: d.day, today: d.n === todayIso }">
+          <div v-for="d in schedule" :key="d.n" class="cell" :class="{ on: d.day, today: d.n === todayIso }" :data-state="d.state">
             <span class="tiny">{{ d.letter }}</span>
             <b>{{ d.label[0] }}</b>
             <span class="tiny">{{ d.label[1] }}</span>
+            <StateMark v-if="d.state" :state="d.state" :size="d.state === 'done' ? 14 : 10" />
+            <i v-else class="none"></i>
           </div>
         </div>
       </a>
@@ -71,6 +91,7 @@ function activate(row: Row<Plan>) {
         <template v-for="d in days(active.data)" :key="d.position">
           <button class="row day" type="button" :aria-expanded="open === d.position" @click="toggle(d)">
             <div class="stack grow"><span class="title">{{ d.name }}</span><span class="meta">{{ when(d) }} · {{ d.exercises?.length ?? 0 }} exercises</span></div>
+            <StateChip v-if="weekState(d)" :state="weekState(d)!.state" :detail="weekState(d)!.detail" class="day-chip" />
             <Icon :name="open === d.position ? 'up' : 'down'" :size="18" class="mut" />
           </button>
           <template v-if="open === d.position">
@@ -114,6 +135,11 @@ function activate(row: Row<Plan>) {
 .cell.on { background: var(--volt-soft); outline: 1px solid var(--volt-line); color: var(--volt); }
 .cell.on .tiny:first-child { color: var(--mut); }
 .cell.today { outline: 1.5px solid var(--volt); }
+.cell .none { width: 14px; height: 14px; }
+.cell[data-state='done'] { background: var(--sheet); outline: 1px solid var(--line); color: var(--mut); }
+.cell[data-state='live'] { background: var(--volt-soft); outline: 1.5px solid var(--volt); }
+.cell[data-state='missed'] { background: var(--alt); outline: none; color: var(--sub); }
+.day-chip { font-size: 12px; padding: 4px 9px 4px 7px; }
 .day { padding: 16px; }
 .day .title { font-size: 18px; font-family: var(--display); font-weight: 700; }
 .item { padding: 14px 16px; }

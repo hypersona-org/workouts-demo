@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import StateChip from './StateChip.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
 import { bodyOf, curveName, endWorkout, keepOnMachine, machineLabel, minutes, onMachine, plannedFor, prescription, scheme, startWorkout, summary, targetFor } from './training'
@@ -160,7 +161,7 @@ const tile = computed(() => {
     <header class="head">
       <a class="round" href="#/today" aria-label="Back to today"><Icon name="back" /></a>
       <span class="mut small strong">{{ workout?.data.name ?? 'Workout' }}<template v-if="place"> · {{ place }} of {{ dayItems.length }}</template></span>
-      <span class="pill line"><Icon name="timer" :size="16" />{{ workout ? minutes(workout.data.startTime, new Date(now).toISOString()) : '0:00' }}</span>
+      <StateChip state="live" :detail="workout ? minutes(workout.data.startTime, new Date(now).toISOString()) : '0:00'" />
     </header>
 
     <template v-if="row && p && target">
