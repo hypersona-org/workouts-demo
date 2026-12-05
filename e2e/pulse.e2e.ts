@@ -75,6 +75,83 @@ test.describe('leaving a workout and coming back', () => {
   })
 })
 
+// Figma round v140 (THU-903): a workout spans machines, ends as a whole, and shows on Today.
+test.describe('a workout across machines', () => {
+  const SHOULDER_PRESS = '/#/log/' + encodeURIComponent('https://pod.example/exercises/2')
+  const logSet = async (page: Page, kg: string, reps: string) => {
+    await page.getByLabel('Weight', { exact: true }).fill(kg)
+    await page.getByLabel('Reps', { exact: true }).fill(reps)
+    await page.getByRole('button', { name: 'Done, start rest' }).tap()
+  }
+
+  test('Switch machine lists what is next and what was done, and opens the one picked', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    await logSet(page, '37.5', '12')
+    await page.goto(SHOULDER_PRESS)
+    await page.getByRole('button', { name: 'Switch machine' }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Switch machine' })
+    await expect(sheet.getByText('Done in this workout')).toBeVisible()
+    await expect(sheet.getByText('1 set · last 37.5 kg × 12')).toBeVisible()
+    await expect(sheet.getByRole('link', { name: /Arm curl/ })).toBeVisible()
+    await sheet.getByRole('link', { name: /Arm curl/ }).tap()
+    await expect(page.getByRole('heading', { name: 'Arm curl' })).toBeVisible()
+  })
+
+  test('End workout shows what it came to, and Today shows it done', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    await logSet(page, '40', '10')
+    await page.goto(SHOULDER_PRESS)
+    await logSet(page, '25', '8')
+    await page.getByRole('button', { name: 'End workout' }).tap()
+    await expect(page).toHaveURL(/#\/done\//)
+    await expect(page.getByRole('heading', { name: /done$/ })).toBeVisible()
+    await expect(page.getByText('2 machines, saved in your Hypersona')).toBeVisible()
+    await expect(page.getByText('600')).toBeVisible() // 40 × 10 + 25 × 8 kg lifted
+    await page.getByRole('link', { name: 'Back to Today', exact: true }).tap()
+    await expect(page.getByText('2 sets on 2 machines')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Continue workout' })).toHaveCount(0)
+  })
+
+  test('ending a workout with no set drops it and goes back to Today', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    await page.getByRole('button', { name: 'End workout' }).tap()
+    await expect(page).toHaveURL(/#\/today$/)
+    await expect(page.getByRole('button', { name: 'Continue workout' })).toHaveCount(0)
+  })
+})
+
+test.describe('one code on a machine with two exercises', () => {
+  const CODE = 'http://s.technogym.com/sel/chest_press'
+  const scan = async (page: Page) => {
+    await page.goto('/#/scan')
+    await page.getByRole('button', { name: 'Type a code' }).tap()
+    await page.getByLabel("The code's text").fill(CODE)
+    await page.getByRole('button', { name: 'Read', exact: true }).tap()
+  }
+
+  test('a scan asks which exercise, and another can be added to the code', async ({ page }) => {
+    await page.goto('/#/today')
+    await page.evaluate((code) => {
+      const gym = (window as unknown as { pulse: import('../src/store').Gym }).pulse
+      const chest = gym.exerciseRows.value.find((e) => e.data.name === 'Chest press')!
+      gym.exercises.update(chest.key, { codes: [code] })
+    }, CODE)
+    await scan(page)
+    // One exercise knows the code: it opens straight away, and it can learn a second one.
+    await expect(page.getByRole('heading', { name: 'Chest press' })).toBeVisible()
+    await page.getByRole('button', { name: 'It does another exercise too' }).tap()
+    await expect(page.getByRole('heading', { name: 'Add an exercise to this code' })).toBeVisible()
+    await page.getByLabel('Name of a new exercise').fill('Pectoral fly')
+    await page.getByRole('button', { name: 'Add', exact: true }).tap()
+    await expect(page.getByRole('heading', { name: 'Pectoral fly' })).toBeVisible()
+
+    await scan(page)
+    await expect(page.getByRole('heading', { name: 'Which exercise?' })).toBeVisible()
+    await page.getByRole('button', { name: /Chest press/ }).tap()
+    await expect(page).toHaveURL(CHEST_PRESS)
+  })
+})
+
 test.describe('double tap on a phone', () => {
   test('taps never wait for or start a double-tap zoom, and pinch zoom stays allowed', async ({ page }) => {
     await page.goto(CHEST_PRESS)

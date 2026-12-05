@@ -64,3 +64,9 @@ export function findByCode<T extends { data: { codes?: string[] } }>(rows: T[], 
   const wanted = code.trim()
   return rows.find((row) => row.data.codes?.some((c) => c.trim() === wanted))
 }
+
+/** Every exercise that learned a code: a machine with two exercises, such as a chest press and fly, has one code. */
+export function findAllByCode<T extends { data: { codes?: string[] } }>(rows: T[], code: string): T[] {
+  const wanted = code.trim()
+  return rows.filter((row) => row.data.codes?.some((c) => c.trim() === wanted))
+}

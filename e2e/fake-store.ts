@@ -58,5 +58,6 @@ export async function open(): Promise<Gym | undefined> {
     measurements: memory('measurements'), athletes: memory('athletes'),
   }, () => undefined)
   if (!new URLSearchParams(location.search).has('empty')) await addSamples(gym)
+  ;(window as unknown as { pulse: Gym }).pulse = gym // for tests that arrange data
   return gym
 }

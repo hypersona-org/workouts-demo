@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
-import { bodyOf, curveName, keepOnMachine, machineLabel, minutes, onMachine, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
+import { bodyOf, curveName, endWorkout, keepOnMachine, machineLabel, minutes, onMachine, plannedFor, prescription, scheme, startWorkout, summary, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 const row = computed(() => props.gym.exercise(props.exerciseKey))
@@ -129,10 +129,20 @@ const nextUp = computed(() => {
   return dayItems.value.map((e) => ({ e, row: props.gym.exercise(e.exercise) }))
     .find(({ e, row: r }) => r && !refs.value.includes(e.exercise) && !sets.some((s) => s.exercise === e.exercise || s.exercise === r.key))
 })
-const enough = computed(() => done.value.length >= (p.value?.sets ?? 3))
-function finish() {
-  if (workout.value) props.gym.workouts.update(workout.value.key, { endTime: new Date().toISOString() })
-  location.hash = `#/progress/${encodeURIComponent(row.value?.key ?? '')}`
+// Figma round v140: a workout spans machines. Switch machine lists what is next in the plan day and what was done in
+// this workout; End workout ends the whole workout and shows what it came to.
+const switching = ref(false)
+const upNext = computed(() => {
+  const sets = workout.value?.data.sets ?? []
+  return dayItems.value.map((e) => ({ e, row: props.gym.exercise(e.exercise) }))
+    .filter(({ e, row: r }) => r && !refs.value.includes(e.exercise) && !sets.some((s) => s.exercise === e.exercise || s.exercise === r.key))
+    .map(({ e, row: r }) => ({ e, row: r!, target: targetFor(props.gym, r!, workout.value?.data.startTime) }))
+})
+const usedHere = computed(() => (workout.value ? summary(props.gym, workout.value.data).machines.filter((m) => m.key !== row.value?.key) : []))
+function end() {
+  const w = workout.value
+  if (!w) return
+  location.hash = endWorkout(props.gym, w.key, w.data)
 }
 const tile = computed(() => {
   const c = target.value?.change
@@ -196,9 +206,43 @@ const tile = computed(() => {
 
       <a v-if="nextUp" class="sheet next" :href="`#/log/${encodeURIComponent(nextUp.row!.key)}`">
         <div class="stack grow"><span class="tiny mut">Next</span><span class="strong">{{ nextUp.row!.data.name }}<template v-if="nextUp.row!.data.brand"> · {{ nextUp.row!.data.brand }}</template></span></div>
-        <a class="pill scan" href="#/scan" @click.stop><Icon name="scan" :size="16" />Scan</a>
+        <Icon name="chev" class="sub" :size="18" />
       </a>
-      <button v-if="enough && !nextUp" class="btn quiet block" type="button" @click="finish">Finish workout</button>
+      <div class="workout-actions">
+        <button class="btn quiet" type="button" @click="switching = true"><Icon name="machines" :size="18" />Switch machine</button>
+        <button class="btn quiet" type="button" @click="end">End workout</button>
+      </div>
+
+      <div v-if="switching" class="scrim" @click.self="switching = false">
+        <section class="panel" role="dialog" aria-label="Switch machine">
+          <div class="grab"></div>
+          <div class="stack">
+            <h2 class="display">Switch machine</h2>
+            <span class="mut small">The sets you did stay in this workout.</span>
+          </div>
+          <template v-if="upNext.length">
+            <h3 class="section">Up next in {{ planned?.day.name }}</h3>
+            <div class="list alt">
+              <a v-for="u in upNext" :key="u.row.key" class="row" :href="`#/log/${encodeURIComponent(u.row.key)}`">
+                <div class="grow stack"><span class="title">{{ u.row.data.name }}</span><span class="meta">{{ machineLabel(u.row.data) }} · {{ scheme(u.e) }}</span></div>
+                <span class="num target">{{ weight(u.target.weight) }} kg</span>
+                <Icon name="chev" class="sub" :size="18" />
+              </a>
+            </div>
+          </template>
+          <template v-if="usedHere.length">
+            <h3 class="section">Done in this workout</h3>
+            <div class="list alt">
+              <a v-for="m in usedHere" :key="m.name" class="row" :href="m.key ? `#/log/${encodeURIComponent(m.key)}` : '#/today'">
+                <div class="grow stack"><span class="title">{{ m.name }}</span><span class="meta">{{ m.sets.length }} {{ m.sets.length === 1 ? 'set' : 'sets' }} · last {{ weight(m.sets.at(-1)!.weight) }} kg × {{ m.sets.at(-1)!.reps }}</span></div>
+                <span class="ok"><Icon name="check" :size="16" :stroke="2.6" /></span>
+              </a>
+            </div>
+          </template>
+          <a class="btn primary block" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
+          <button class="btn ghost" type="button" @click="switching = false">Stay on {{ row.data.name.toLowerCase() }}</button>
+        </section>
+      </div>
     </template>
 
     <section v-else class="sheet empty">
@@ -230,6 +274,10 @@ const tile = computed(() => {
 .clock { font-size: 22px; }
 .next { display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-decoration: none; }
 .next .grow { flex: 1; }
-.scan { background: var(--ink); color: var(--bg); text-decoration: none; }
+.workout-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.workout-actions .btn { padding: 14px 12px; white-space: nowrap; }
+.list.alt { background: var(--alt); }
+.panel h2 { font-size: 30px; }
+.target { font-size: 20px; }
 .empty h2 { margin: 0; }
 </style>

@@ -3,14 +3,19 @@ import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
 import { addSamples } from './samples'
 import { dayOn, isoDay, monday, nextDay, ordered, planWeek, sameDay, type Gym } from './store'
-import { minutes, onMachine, scheme, startWorkout, targetFor } from './training'
+import { endWorkout, minutes, onMachine, scheme, startWorkout, summary, targetFor } from './training'
 import { weight } from './curves'
 
 const props = defineProps<{ gym: Gym }>()
 const today = new Date()
 const plan = computed(() => props.gym.activePlan.value)
 const current = computed(() => props.gym.current.value)
-const next = computed(() => nextDay(plan.value?.data, today))
+// Figma round v140: a workout finished today shows first, and the plan moves on to the next day.
+const doneToday = computed(() => current.value ? undefined : [...props.gym.workoutRows.value].reverse()
+  .find((w) => w.data.endTime && sameDay(new Date(w.data.startTime), today) && (w.data.sets?.length ?? 0) > 0))
+const doneSummary = computed(() => (doneToday.value ? summary(props.gym, doneToday.value.data) : undefined))
+const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+const next = computed(() => nextDay(plan.value?.data, doneToday.value ? tomorrow : today))
 const isToday = computed(() => next.value && sameDay(next.value.date, today))
 const dayLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -47,7 +52,7 @@ function start() {
   location.hash = first?.row ? `#/log/${encodeURIComponent(first.row.key)}` : '#/scan'
 }
 function finish() {
-  if (current.value) props.gym.workouts.update(current.value.key, { endTime: new Date().toISOString() })
+  if (current.value) location.hash = endWorkout(props.gym, current.value.key, current.value.data)
 }
 const adding = ref(false)
 async function samples() {
@@ -96,7 +101,16 @@ void isoDay
       <button class="btn ghost on-volt" type="button" @click="finish">Finish workout</button>
     </section>
 
-    <section v-else-if="next" class="hero">
+    <a v-if="doneToday && doneSummary" class="sheet done-today" :href="`#/done/${encodeURIComponent(doneToday.key)}`">
+      <span class="done-mark"><Icon name="check" :size="18" :stroke="2.6" /></span>
+      <div class="stack grow">
+        <span class="strong">{{ doneToday.data.name ?? 'Workout' }} done</span>
+        <span class="mut small">{{ doneSummary.minutes }} · {{ doneSummary.sets }} sets on {{ doneSummary.machines.length }} {{ doneSummary.machines.length === 1 ? 'machine' : 'machines' }} · {{ doneSummary.lifted.toLocaleString('en-GB') }} kg</span>
+      </div>
+      <Icon name="chev" class="sub" :size="18" />
+    </a>
+
+    <section v-if="!empty && !current && next" class="hero">
       <div class="hero-top"><span>{{ next.day.name }}<template v-if="plan"> · week {{ weekOfPlan }} of {{ plan.data.weeks ?? '…' }}</template></span><span class="dim">{{ isToday ? 'today' : next.date.toLocaleDateString('en-GB', { weekday: 'long' }) }}</span></div>
       <h2 class="display big">{{ muscles }}</h2>
       <div class="chips">
@@ -106,7 +120,7 @@ void isoDay
       <button class="btn dark block" type="button" @click="start">{{ isToday ? 'Start workout' : 'Start it today' }}</button>
     </section>
 
-    <section v-else class="sheet empty">
+    <section v-else-if="!empty && !current" class="sheet empty">
       <h2 class="display">Nothing planned this week</h2>
       <p class="mut" style="margin:0">Give a plan's days a weekday, or start a free workout by scanning a machine.</p>
       <a class="btn primary block" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
@@ -147,4 +161,8 @@ void isoDay
 .on-volt { color: #3b4a12; align-self: center; }
 .target { font-size: 22px; }
 .empty h2 { margin: 0; }
+.done-today { display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-decoration: none; outline: 1.5px solid var(--volt-line); }
+.done-today .grow { flex: 1; min-width: 0; }
+.strong { font-weight: 600; }
+.done-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--volt); color: var(--volt-ink); flex: none; }
 </style>
