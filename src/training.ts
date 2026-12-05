@@ -142,8 +142,7 @@ export function endWorkout(gym: Gym, key: string, w: Workout): string {
 
 /** Where "Continue" goes in the workout under way: the machine the person was on, else the first planned machine
  * without sets, else Scan. */
-export function resumeHash(gym: Gym, day?: PlanDay): string {
-  const w = gym.current.value?.data
+export function resumeHash(gym: Gym, day?: PlanDay, w: Workout | undefined = gym.current.value?.data): string {
   const on = onMachine(w?.startTime)
   const machine = on && gym.exercise(on.exercise)
   if (machine) return `#/log/${encodeURIComponent(machine.key)}`
@@ -151,4 +150,42 @@ export function resumeHash(gym: Gym, day?: PlanDay): string {
   const first = (plannedDay?.exercises ?? []).slice().sort((a, b) => a.position - b.position)
     .map((p) => gym.exercise(p.exercise)).find((row) => row && !(w?.sets ?? []).some((s) => s.exercise === gym.ref(row)))
   return first ? `#/log/${encodeURIComponent(first.key)}` : '#/scan'
+}
+
+/**
+ * Figma round v142: reopens a finished workout, so more sets go into it. Only one workout is under way at a time, so
+ * one already under way is ended first (or dropped when it has no set). Answers where to go: its machine.
+ */
+export function resumeWorkout(gym: Gym, key: string): string {
+  const current = gym.current.value
+  if (current && current.key !== key) endWorkout(gym, current.key, current.data)
+  gym.workouts.update(key, { endTime: undefined })
+  // The store hands the reopened workout back on its next refresh, so the hash is worked out from it directly.
+  const row = gym.workoutRows.value.find((r) => r.key === key)
+  return resumeHash(gym, undefined, row && { ...row.data, endTime: undefined })
+}
+
+/**
+ * Figma round v142: merges workouts of one day into the earliest one. Sets keep their time order; the merged workout
+ * starts with the first and ends with the last, and stays under way when one of them was. The others are deleted.
+ * Answers the key of the merged workout.
+ */
+export function mergeWorkouts(gym: Gym, keys: string[]): string | undefined {
+  const rows = gym.workoutRows.value.filter((r) => keys.includes(r.key))
+    .sort((a, b) => a.data.startTime.localeCompare(b.data.startTime))
+  const [into, ...rest] = rows
+  if (!into || !rest.length) return into?.key
+  const sets = rows.flatMap((r) => [...(r.data.sets ?? [])].sort((a, b) => a.position - b.position))
+    .map((s, i) => ({ ...s, position: i + 1 }))
+  const live = rows.some((r) => !r.data.endTime)
+  const ends = rows.map((r) => r.data.endTime).filter((e): e is string => !!e).sort()
+  const names = [...new Set(rows.map((r) => r.data.name ?? 'Workout'))]
+  gym.workouts.update(into.key, { sets, endTime: live ? undefined : ends.at(-1), name: names.join(' + ') })
+  for (const r of rest) gym.workouts.remove(r.key)
+  return into.key
+}
+
+/** Figma round v142: deletes workouts with their sets. */
+export function deleteWorkouts(gym: Gym, keys: string[]): void {
+  for (const k of keys) gym.workouts.remove(k)
 }
