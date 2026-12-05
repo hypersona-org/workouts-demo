@@ -52,6 +52,29 @@ test.describe('logging a set on a phone', () => {
   })
 })
 
+test.describe('leaving a workout and coming back', () => {
+  test('back to Today and Continue workout opens the same machine, with its sets and typed values', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    const weight = page.getByLabel('Weight', { exact: true })
+    const reps = page.getByLabel('Reps', { exact: true })
+    await weight.fill('40')
+    await reps.fill('9')
+    await page.getByRole('button', { name: 'Done, start rest' }).tap()
+    await expect(page.getByText('40 kg × 9')).toBeVisible()
+    await weight.fill('42,5')
+
+    await page.getByRole('link', { name: 'Back to today' }).tap()
+    await expect(page.getByRole('heading', { name: '1 set done' })).toBeVisible()
+    await afterRefreshes(page)
+    await page.getByRole('button', { name: 'Continue workout' }).tap()
+
+    await expect(page).toHaveURL(CHEST_PRESS)
+    await expect(page.getByText('40 kg × 9')).toBeVisible()
+    await expect(weight).toHaveValue('42,5')
+    await expect(reps).toHaveValue('9')
+  })
+})
+
 test.describe('double tap on a phone', () => {
   test('taps never wait for or start a double-tap zoom, and pinch zoom stays allowed', async ({ page }) => {
     await page.goto(CHEST_PRESS)

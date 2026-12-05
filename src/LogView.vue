@@ -3,13 +3,21 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
-import { bodyOf, curveName, machineLabel, minutes, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
+import { bodyOf, curveName, keepOnMachine, machineLabel, minutes, onMachine, plannedFor, prescription, scheme, startWorkout, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 const row = computed(() => props.gym.exercise(props.exerciseKey))
 const workout = computed(() => props.gym.current.value)
-// Opening an exercise starts a workout when none is under way.
-watch([row, workout], ([r, w]) => { if (r && !w) startWorkout(props.gym, plannedFor(props.gym, r)?.day) }, { immediate: true })
+// Opening an exercise starts a workout when none is under way: once, and only after this device's workouts are loaded,
+// or a reload would start a second, empty workout that hides the one with the sets.
+const loaded = ref(false)
+props.gym.workouts.ready.then(() => { loaded.value = true }, () => { loaded.value = true })
+let startedHere = false
+watch([row, workout, loaded], ([r, w, l]) => {
+  if (!r || w || !l || startedHere) return
+  startedHere = true
+  startWorkout(props.gym, plannedFor(props.gym, r)?.day)
+}, { immediate: true })
 
 const planned = computed(() => (row.value ? plannedFor(props.gym, row.value) : undefined))
 const p = computed(() => (row.value ? prescription(props.gym, row.value) : undefined))
@@ -49,6 +57,19 @@ watch(() => [row.value?.key, done.value.length, start.value.kg, start.value.reps
   edited.value = false
   kgText.value = weight(now[2])
   repsText.value = String(now[3])
+}, { immediate: true })
+
+// Back on this machine in the same workout, before another set was done: what the pickers held comes back.
+const kept = onMachine(workout.value?.data.startTime)
+if (kept && row.value && kept.exercise === row.value.key && kept.sets === done.value.length && kept.kg !== undefined && kept.reps !== undefined) {
+  kgText.value = kept.kg
+  repsText.value = kept.reps
+  edited.value = true
+}
+// This machine is the one the workout is on now, so Continue workout on Today opens it again.
+watch([() => workout.value?.data.startTime, () => row.value?.key, () => done.value.length, kgText, repsText, edited], ([start, key, sets]) => {
+  if (!start || !key) return
+  keepOnMachine({ workout: start, exercise: key, sets, ...(edited.value ? { kg: kgText.value, reps: repsText.value } : {}) })
 }, { immediate: true })
 
 const parsed = (text: string) => {
