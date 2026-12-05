@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import SetSheet from './SetSheet.vue'
 import StateChip from './StateChip.vue'
 import { roundTo, weight } from './curves'
 import { ordered, type Gym } from './store'
@@ -118,6 +119,8 @@ function complete() {
   })
   restUntil.value = Date.now() + restTotal.value * 1000
 }
+// Figma round v142: a set already done opens to be changed or deleted.
+const editing = ref<number>()
 function undo() {
   const w = workout.value
   const lastSet = done.value.at(-1)
@@ -176,11 +179,11 @@ const tile = computed(() => {
       </section>
 
       <section v-if="done.length" class="list">
-        <div v-for="(s, i) in done" :key="s.position" class="row">
+        <button v-for="(s, i) in done" :key="s.position" class="row set-row" type="button" :aria-label="`Edit set ${i + 1}, ${weight(s.weight)} kg × ${s.reps}`" @click="editing = s.position">
           <span class="n">{{ i + 1 }}</span>
           <span class="num set grow">{{ weight(s.weight) }} kg <span class="x">×</span> {{ s.reps }}</span>
-          <span class="ok"><Icon name="check" :size="16" :stroke="2.6" /></span>
-        </div>
+          <span class="edit mut"><Icon name="edit" :size="16" /></span>
+        </button>
       </section>
 
       <section class="sheet now" :aria-label="`Set ${setNumber}`">
@@ -217,6 +220,7 @@ const tile = computed(() => {
         <button class="btn quiet" type="button" @click="end">End workout</button>
       </div>
 
+      <SetSheet v-if="editing !== undefined && workout" :gym="gym" :workout-key="workout.key" :position="editing" @close="editing = undefined" />
       <div v-if="switching" class="scrim" @click.self="switching = false">
         <section class="panel" role="dialog" aria-label="Switch machine">
           <div class="grab"></div>
@@ -282,6 +286,8 @@ const tile = computed(() => {
 .workout-actions .btn { padding: 14px 12px; white-space: nowrap; }
 .list.alt { background: var(--alt); }
 .panel h2 { font-size: 30px; }
+.set-row { width: 100%; text-align: left; background: none; color: inherit; font: inherit; }
+.edit { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--alt); }
 .target { font-size: 20px; }
 .empty h2 { margin: 0; }
 </style>
