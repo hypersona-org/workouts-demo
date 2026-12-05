@@ -2,7 +2,7 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { DEFAULT_INCREMENT, nextTarget, topSet, type Prescription, type Session, type Target } from './curves'
 import { age, experienceText, startWeight, type Body } from './start'
-import { planWeek, type Exercise, type Gym, type PlannedExercise, type PlanDay } from './store'
+import { planWeek, type Exercise, type Gym, type PlannedExercise, type PlanDay, type Workout, type WorkoutSet } from './store'
 
 /** The exercise's place in the active plan, and the day it is on. */
 export function plannedFor(gym: Gym, row: Row<Exercise>): { planned: PlannedExercise, day: PlanDay } | undefined {
@@ -105,4 +105,37 @@ export function onMachine(workoutStart: string | undefined): OnMachine | undefin
 
 export function keepOnMachine(value: OnMachine): void {
   try { localStorage.setItem(ON_MACHINE, JSON.stringify(value)) } catch { /* private mode: only this visit remembers */ }
+}
+
+export interface WorkoutSummary {
+  minutes: string
+  sets: number
+  /** Weight times reps over every set, in kg. */
+  lifted: number
+  machines: { name: string, key?: string, sets: WorkoutSet[] }[]
+}
+
+/** What a workout came to: its time, sets, load lifted and the machines in the order they were first used. */
+export function summary(gym: Gym, w: Workout): WorkoutSummary {
+  const sets = [...(w.sets ?? [])].sort((a, b) => a.position - b.position)
+  const machines = new Map<string, { name: string, key?: string, sets: WorkoutSet[] }>()
+  for (const s of sets) {
+    const row = gym.exercise(s.exercise)
+    const id = row?.key ?? s.exercise
+    if (!machines.has(id)) machines.set(id, { name: row?.data.name ?? s.name ?? 'Exercise', key: row?.key, sets: [] })
+    machines.get(id)!.sets.push(s)
+  }
+  return {
+    minutes: minutes(w.startTime, w.endTime),
+    sets: sets.length,
+    lifted: Math.round(sets.reduce((n, s) => n + (s.weight ?? 0) * s.reps, 0)),
+    machines: [...machines.values()],
+  }
+}
+
+/** Ends the workout under way and answers where to go: its summary, or Today when no set was done (it is dropped). */
+export function endWorkout(gym: Gym, key: string, w: Workout): string {
+  if (!(w.sets ?? []).length) { gym.workouts.remove(key); return '#/today' }
+  gym.workouts.update(key, { endTime: new Date().toISOString() })
+  return `#/done/${encodeURIComponent(key)}`
 }

@@ -3,7 +3,7 @@ import type { Row } from '@hypersona-org/sdk/sync'
 import jsQR from 'jsqr'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import Icon from './Icon.vue'
-import { findByCode, readCode, type ReadCode } from './codes'
+import { findAllByCode, readCode, type ReadCode } from './codes'
 import { weight } from './curves'
 import { type Exercise, type Gym } from './store'
 import { lastBest, machineLabel, plannedFor, scheme, startWorkout, targetFor } from './training'
@@ -24,7 +24,12 @@ let timer: number | undefined
 interface Detector { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> }
 const Barcode = (globalThis as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector
 
-const match = computed(() => (read.value ? findByCode(props.gym.exerciseRows.value, read.value.code) : undefined))
+// Figma round v140: one code can stand for two exercises on one machine. Then the person picks which one, and can add
+// another exercise to the code from the result.
+const matches = computed(() => (read.value ? findAllByCode(props.gym.exerciseRows.value, read.value.code) : []))
+const match = computed(() => (matches.value.length === 1 ? matches.value[0] : undefined))
+const adding = ref(false)
+function another() { adding.value = true; picking.value = true; newName.value = '' }
 /** An exercise with the name a Technogym code says, added by hand before, that has not learned the code yet. */
 const named = computed(() => {
   const r = read.value
@@ -88,7 +93,7 @@ async function toggleTorch() {
 }
 
 function close() { location.hash = '#/today' }
-function again() { read.value = undefined; picking.value = false; typing.value = false }
+function again() { read.value = undefined; picking.value = false; typing.value = false; adding.value = false }
 
 /** Opens the log for an exercise, in the workout under way or a new one. */
 function log(row: Row<Exercise>) {
@@ -155,7 +160,23 @@ onBeforeUnmount(stopCamera)
     <section v-if="read || picking" class="result">
       <div class="grab"></div>
 
-      <template v-if="match">
+      <template v-if="matches.length > 1 && !adding">
+        <div class="stack">
+          <span class="mut small">{{ [read?.brand, read?.line].filter(Boolean).join(' ') || 'One code' }} · {{ matches.length }} exercises</span>
+          <h2 class="display name">Which exercise?</h2>
+          <span class="mut small">This machine does more than one. Pick the one you start with; switch any time.</span>
+        </div>
+        <div class="choices">
+          <button v-for="m in matches" :key="m.key" class="choice" type="button" @click="log(m)">
+            <div class="stack grow"><span class="title">{{ m.data.name }}</span><span class="meta">{{ gym.sessions(m).length ? `Last ${info(m).last}` : 'New to you' }} · {{ info(m).plan }}</span></div>
+            <span class="num fact volt">{{ info(m).today }}</span>
+          </button>
+        </div>
+        <button class="btn quiet block" type="button" @click="another"><Icon name="plus" :size="18" />Another exercise on this machine</button>
+        <button class="btn ghost" type="button" @click="again">Scan again</button>
+      </template>
+
+      <template v-else-if="match && !adding">
         <div class="machine">
           <span class="tile"><Icon name="machines" :size="30" /></span>
           <div class="stack">
@@ -166,10 +187,10 @@ onBeforeUnmount(stopCamera)
         </div>
         <div class="facts"><div v-for="(v, k) in { 'Last time': info(match).last, Today: info(match).today, Plan: info(match).plan }" :key="k" class="stack"><span class="tiny mut">{{ k }}</span><span class="num fact" :class="{ volt: k === 'Today' }">{{ v }}</span></div></div>
         <button class="btn primary block" type="button" @click="log(match)">Log {{ match.data.name.toLowerCase() }}</button>
-        <div class="alts"><button class="btn ghost" type="button" @click="read = undefined; picking = true">Not this machine</button><button class="btn ghost" type="button" @click="again">Scan again</button></div>
+        <div class="alts"><button class="btn ghost" type="button" @click="read = undefined; picking = true">Not this machine</button><button class="btn ghost" type="button" @click="another">It does another exercise too</button></div>
       </template>
 
-      <template v-else-if="named">
+      <template v-else-if="named && !adding">
         <div class="machine">
           <span class="tile"><Icon name="machines" :size="30" /></span>
           <div class="stack"><span class="mut small">{{ [read?.brand, read?.line].filter(Boolean).join(' ') }}</span><h2 class="display name">{{ named.data.name }}</h2></div>
@@ -179,7 +200,7 @@ onBeforeUnmount(stopCamera)
         <div class="alts"><button class="btn ghost" type="button" @click="read = undefined; picking = true">It’s another machine</button><button class="btn ghost" type="button" @click="again">Scan again</button></div>
       </template>
 
-      <template v-else-if="read?.name">
+      <template v-else-if="read?.name && !adding">
         <div class="machine">
           <span class="tile"><Icon name="machines" :size="30" /></span>
           <div class="stack"><span class="mut small">{{ [read.brand, read.line].filter(Boolean).join(' ') }}</span><h2 class="display name">{{ read.name }}</h2><span class="pill small code">Read from {{ read.code.replace(/^https?:\/\//, '') }}</span></div>
@@ -191,11 +212,12 @@ onBeforeUnmount(stopCamera)
 
       <template v-else>
         <div class="stack">
-          <h2 class="display name">{{ read ? 'Which machine is this?' : 'Pick the machine' }}</h2>
-          <span v-if="read" class="mut small">{{ read.brand ? `A ${read.brand} code` : 'A code' }} Pulse hasn’t seen. Pick the machine once and the next scan knows it.</span>
+          <h2 class="display name">{{ adding ? 'Add an exercise to this code' : read ? 'Which machine is this?' : 'Pick the machine' }}</h2>
+          <span v-if="adding" class="mut small">Pick or name the other exercise this machine does. The next scan asks which one.</span>
+          <span v-else-if="read" class="mut small">{{ read.brand ? `A ${read.brand} code` : 'A code' }} Pulse hasn’t seen. Pick the machine once and the next scan knows it.</span>
         </div>
         <div v-if="gym.exerciseRows.value.length" class="list choose">
-          <button v-for="e in gym.exerciseRows.value" :key="e.key" class="row" type="button" @click="read ? learn(e) : log(e)">
+          <button v-for="e in gym.exerciseRows.value.filter((x) => !matches.includes(x))" :key="e.key" class="row" type="button" @click="read ? learn(e) : log(e)">
             <div class="grow stack"><span class="title">{{ e.data.name }}</span><span class="meta">{{ machineLabel(e.data) }}</span></div>
             <Icon name="chev" class="sub" :size="18" />
           </button>
@@ -236,5 +258,11 @@ onBeforeUnmount(stopCamera)
 .fact { font-size: 20px; }
 .alts { display: flex; justify-content: center; gap: 18px; }
 .choose { background: var(--alt); max-height: 36dvh; overflow: auto; }
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choice { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; background: var(--alt); text-align: left; }
+.choice .grow { flex: 1; min-width: 0; }
+.choice .title { font-weight: 600; font-size: 17px; }
+.choice .meta { font-size: 13px; color: var(--mut); }
+.choice:active { outline: 1.5px solid var(--volt); }
 @media (min-width: 960px) { .result { bottom: 24px; border-radius: 28px; } }
 </style>
