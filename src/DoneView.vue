@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Icon from './Icon.vue'
+import StateChip from './StateChip.vue'
 import { weight } from './curves'
 import type { Gym } from './store'
 import { summary } from './training'
@@ -17,14 +18,14 @@ const kg = (n: number) => n.toLocaleString('en-GB')
   <main class="page">
     <header class="head">
       <a class="round" href="#/today" aria-label="Back to today"><Icon name="back" /></a>
-      <span class="mut small strong">{{ when }}</span>
+      <span class="mut small strong">Workout</span>
       <span class="round ghost-round"></span>
     </header>
 
     <template v-if="row && s">
       <div class="stack">
-        <span class="done-mark"><Icon name="check" :size="22" :stroke="2.6" /></span>
-        <h1 class="display">{{ row.data.name ?? 'Workout' }} done</h1>
+        <StateChip state="done" :detail="when" class="done-chip" />
+        <h1 class="display">{{ row.data.name ?? 'Workout' }}</h1>
         <span class="mut">{{ s.machines.length }} {{ s.machines.length === 1 ? 'machine' : 'machines' }}, saved in your Hypersona</span>
       </div>
 
@@ -59,7 +60,7 @@ const kg = (n: number) => n.toLocaleString('en-GB')
 .page { padding-bottom: calc(env(safe-area-inset-bottom) + 32px); gap: 18px; }
 .strong { font-weight: 600; }
 .ghost-round { visibility: hidden; }
-.done-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--volt); color: var(--volt-ink); margin-bottom: 10px; }
+.done-chip { align-self: flex-start; margin-bottom: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .tile { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 18px; background: var(--sheet); }
 .tile b { font-size: 28px; line-height: 1; white-space: nowrap; }

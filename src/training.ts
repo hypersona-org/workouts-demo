@@ -139,3 +139,16 @@ export function endWorkout(gym: Gym, key: string, w: Workout): string {
   gym.workouts.update(key, { endTime: new Date().toISOString() })
   return `#/done/${encodeURIComponent(key)}`
 }
+
+/** Where "Continue" goes in the workout under way: the machine the person was on, else the first planned machine
+ * without sets, else Scan. */
+export function resumeHash(gym: Gym, day?: PlanDay): string {
+  const w = gym.current.value?.data
+  const on = onMachine(w?.startTime)
+  const machine = on && gym.exercise(on.exercise)
+  if (machine) return `#/log/${encodeURIComponent(machine.key)}`
+  const plannedDay = day ?? gym.activePlan.value?.data.days?.find((d) => d.name === w?.day)
+  const first = (plannedDay?.exercises ?? []).slice().sort((a, b) => a.position - b.position)
+    .map((p) => gym.exercise(p.exercise)).find((row) => row && !(w?.sets ?? []).some((s) => s.exercise === gym.ref(row)))
+  return first ? `#/log/${encodeURIComponent(first.key)}` : '#/scan'
+}

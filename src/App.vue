@@ -10,6 +10,7 @@ import PlansView from './PlansView.vue'
 import ProgressView from './ProgressView.vue'
 import ScanView from './ScanView.vue'
 import TodayView from './TodayView.vue'
+import WorkoutBar from './WorkoutBar.vue'
 import SignedOut from './signed-out/SignedOut.vue'
 import { open, session, type Gym } from './store'
 
@@ -37,6 +38,7 @@ async function disconnect() {
   await gym.value?.disconnect()
   location.reload()
 }
+const showBar = computed(() => !!gym.value?.current.value && !['today', 'log', 'done', 'scan'].includes(page.value))
 const current = (id: string) => (page.value === id || (id === 'plans' && page.value === 'plan') ? 'page' : undefined)
 </script>
 
@@ -45,13 +47,14 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 
   <SignedOut v-else-if="!gym || lost" :session="session" :lost="lost" />
 
-  <div v-else class="shell">
+  <div v-else class="shell" :class="{ 'has-bar': showBar }">
     <nav class="side" aria-label="Pulse">
       <div class="brand"><img :src="icon" width="32" height="32" alt="" />Pulse</div>
       <a v-for="t in tabs" :key="t.id" class="nav" :href="`#/${t.id}`" :aria-current="current(t.id)"><Icon :name="t.icon" />{{ t.label }}</a>
       <a class="nav" href="#/machines" :aria-current="current('machines')"><Icon name="machines" />Machines</a>
       <a class="nav" href="#/you" :aria-current="current('you')"><Icon name="you" />About you</a>
       <div class="grow"></div>
+      <WorkoutBar v-if="showBar" :gym="gym" docked />
       <a class="btn quiet block scan-side" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
       <button class="persona pill line" type="button" @click="disconnect">
         <span class="dot">{{ (gym.name || 'You').slice(0, 1) }}</span>{{ gym.name || 'Your Hypersona' }}<span class="mut tiny">Disconnect</span>
@@ -70,6 +73,8 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 
     <ScanView v-if="page === 'scan'" :gym="gym" />
 
+    <WorkoutBar v-if="showBar" :gym="gym" />
+
     <nav v-if="!['log', 'scan', 'plan', 'you', 'done'].includes(page)" class="tabbar" aria-label="Pulse">
       <a v-for="t in tabs" :key="t.id" class="tab" :href="`#/${t.id}`" :aria-current="current(t.id)" :aria-label="t.label">
         <Icon :name="t.icon" /><span class="label">{{ t.label }}</span>
@@ -80,6 +85,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 </template>
 
 <style scoped>
+.has-bar :deep(.page) { padding-bottom: calc(env(safe-area-inset-bottom) + 180px); }
 .persona { justify-content: flex-start; gap: 8px; padding: 6px 12px 6px 6px; }
 .persona .tiny { margin-left: auto; }
 .dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--coral); color: #121212; font-weight: 700; font-size: 12px; }

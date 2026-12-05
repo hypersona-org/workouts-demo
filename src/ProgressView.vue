@@ -2,9 +2,11 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
+import StateChip from './StateChip.vue'
+import { dayStatus } from './states'
 import { CURVES, project, topSet, weight, type Curve, type Session } from './curves'
-import { dayOn, monday, ordered, planWeek, sameDay, type Exercise, type Gym } from './store'
-import { curveName, machineLabel, plannedFor, prescription, targetFor } from './training'
+import { monday, ordered, planWeek, type Exercise, type Gym } from './store'
+import { curveName, machineLabel, minutes, plannedFor, prescription, targetFor } from './training'
 
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 const DAY = 86_400_000
@@ -73,7 +75,8 @@ const chart = computed(() => {
   const area = done.length > 1 ? `${actual} L${x(done.at(-1)!.t).toFixed(1)} ${H} L${x(done[0].t).toFixed(1)} ${H} Z` : ''
   const ticks = [0.25, 0.5, 0.75, 1].map((f) => 12 + f * (H - 36))
   const today = x(Math.min(Math.max(Date.now(), t0), t1))
-  return { done: done.map((d) => ({ cx: x(d.t), cy: y(d.weight) })), actual, area, ahead: line(stairs(joined)), last: ahead.at(-1) && { cx: x(ahead.at(-1)!.t), cy: y(ahead.at(-1)!.weight) }, ticks, today, from: date(t0), to: date(t1) }
+  const liveT = props.gym.current.value ? Date.parse(props.gym.current.value.data.startTime) : undefined
+  return { done: done.map((d) => ({ cx: x(d.t), cy: y(d.weight), live: d.t === liveT })), actual, area, ahead: line(stairs(joined)), last: ahead.at(-1) && { cx: x(ahead.at(-1)!.t), cy: y(ahead.at(-1)!.weight) }, ticks, today, from: date(t0), to: date(t1) }
 })
 
 // Choosing a curve changes the exercise in the active plan, so Today and the log follow it.
@@ -109,11 +112,15 @@ const thisWeek = computed(() => {
     d.setDate(start.getDate() + i)
     return d
   }).flatMap((d) => {
-    const day = dayOn(plan.value?.data, d)
-    if (!day) return []
-    const done = props.gym.workoutRows.value.find((w) => sameDay(new Date(w.data.startTime), d) && (w.data.sets?.length ?? 0) > 0)
+    // Figma round v141: the same four states as Today and Plans.
+    const status = dayStatus(props.gym, d)
+    if (!status.state) return []
+    const w = status.workout?.data
     const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }).replace(',', '')
-    return [{ label, name: day.name, done: done?.data.sets?.length, past: d < new Date() && !sameDay(d, new Date()) }]
+    const sets = w?.sets?.length ?? 0
+    const detail = status.state === 'live' && w ? `${minutes(w.startTime)} · ${sets} ${sets === 1 ? 'set' : 'sets'}`
+      : status.state === 'done' && w ? `${sets} sets · ${minutes(w.startTime, w.endTime)}` : undefined
+    return [{ label, name: w?.name ?? status.day?.name ?? 'Workout', state: status.state, detail, key: status.workout?.key }]
   })
 })
 const machines = computed(() => props.gym.exerciseRows.value.slice(0, 4).map((r) => ({
@@ -180,7 +187,7 @@ void ordered
               </div>
             </div>
           </div>
-          <div class="legend phone small mut"><span><i class="key volt-key"></i>Your sets</span><span><i class="key sky-key"></i>{{ p ? curveName[p.curve].replace(/^./, (c) => c.toUpperCase()) : '' }}</span></div>
+          <div class="legend phone small mut"><span><i class="key volt-key"></i>Your sets</span><span v-if="chart?.done.some((d) => d.live)"><i class="key live-key"></i>Today, in progress</span><span><i class="key sky-key"></i>{{ p ? curveName[p.curve].replace(/^./, (c) => c.toUpperCase()) : '' }}</span></div>
           <div v-if="chart" class="plot">
           <svg class="chart" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img" :aria-label="`${row.data.name}: top weight per workout, and where the curve leads`">
             <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--volt)" stop-opacity="0.28" /><stop offset="1" stop-color="var(--volt)" stop-opacity="0" /></linearGradient></defs>
@@ -190,7 +197,7 @@ void ordered
             <path v-if="chart.actual" :d="chart.actual" fill="none" stroke="var(--volt)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
           </svg>
           <div class="dots" aria-hidden="true">
-            <i v-for="(d, i) in chart.done" :key="i" class="dot-v" :style="{ left: `${(d.cx / W) * 100}%`, top: `${(d.cy / H) * 100}%` }"></i>
+            <i v-for="(d, i) in chart.done" :key="i" class="dot-v" :class="{ live: d.live }" :style="{ left: `${(d.cx / W) * 100}%`, top: `${(d.cy / H) * 100}%` }"></i>
             <i v-if="chart.last" class="dot-end" :style="{ left: `${(chart.last.cx / W) * 100}%`, top: `${(chart.last.cy / H) * 100}%` }"></i>
           </div>
           </div>
@@ -217,16 +224,17 @@ void ordered
         </div>
       </div>
 
-      <aside class="aside desk">
+      <aside class="aside">
         <section class="list">
-          <div class="row card-head"><h2 class="display grow">This week</h2><span class="mut small">{{ thisWeek.filter((d) => d.done).length }} of {{ thisWeek.length }} done</span></div>
-          <div v-for="d in thisWeek" :key="d.label" class="row">
-            <span class="num chip" :class="{ off: d.done || d.past }">{{ d.label }}</span>
-            <div class="stack grow"><span class="strong">{{ d.name }}</span><span class="tiny mut">{{ d.done ? `Done · ${d.done} sets` : d.past ? 'Missed' : 'Planned' }}</span></div>
-          </div>
+          <div class="row card-head"><h2 class="display grow">This week</h2><span class="mut small">{{ thisWeek.filter((d) => d.state === 'done').length }} of {{ thisWeek.length }} done</span></div>
+          <component :is="d.key ? 'a' : 'div'" v-for="d in thisWeek" :key="d.label" class="row week-row" :href="d.key ? (d.state === 'live' ? '#/today' : `#/done/${encodeURIComponent(d.key)}`) : undefined">
+            <span class="num week-day">{{ d.label }}</span>
+            <div class="stack grow"><span class="strong">{{ d.name }}</span><span v-if="d.detail" class="tiny mut">{{ d.detail }}</span></div>
+            <StateChip :state="d.state" />
+          </component>
           <div v-if="!thisWeek.length" class="row mut small">No plan days this week.</div>
         </section>
-        <section class="list">
+        <section class="list desk">
           <div class="row card-head"><h2 class="display grow">Machines</h2><a class="pill line" href="#/machines"><Icon name="plus" :size="16" />Add by hand</a></div>
           <p class="mut small blurb">Scanned once, known from then on, in your Hypersona.</p>
           <a v-for="m in machines" :key="m.row.key" class="row" :href="`#/progress/${encodeURIComponent(m.row.key)}`">
@@ -262,6 +270,7 @@ void ordered
 .dots { position: absolute; inset: 0; pointer-events: none; }
 .dot-v, .dot-end { position: absolute; transform: translate(-50%, -50%); border-radius: 999px; }
 .dot-v { width: 8px; height: 8px; background: var(--volt); }
+.dot-v.live { width: 12px; height: 12px; background: var(--sheet); border: 2.5px solid var(--volt); box-shadow: 0 0 0 4px rgb(198 243 94 / 25%); }
 .dot-end { width: 12px; height: 12px; border: 2.5px solid var(--sky); background: var(--sheet); }
 .axis { position: relative; display: flex; justify-content: space-between; height: 16px; }
 .axis .today { position: absolute; transform: translateX(-50%); color: var(--ink); }
@@ -280,7 +289,10 @@ void ordered
 .menu button[aria-checked='true'] { background: var(--volt-soft); color: var(--volt); }
 .minis { grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .mini { display: flex; flex-direction: column; gap: 10px; padding: 18px; text-decoration: none; }
-.aside { flex-direction: column; gap: 20px; }
+.aside { display: flex; flex-direction: column; gap: 20px; }
+.live-key { width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--volt); display: inline-block; margin-right: 6px; vertical-align: -1px; }
+.week-row { padding: 14px 16px; gap: 12px; }
+.week-day { min-width: 56px; font-size: 15px; color: var(--mut); }
 .card-head { padding: 16px; }
 .card-head h2 { font-size: 24px; }
 .chip { min-width: 64px; text-align: center; padding: 6px 10px; border-radius: 10px; background: var(--volt-soft); color: var(--volt); font-size: 16px; }
