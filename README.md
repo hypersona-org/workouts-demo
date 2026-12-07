@@ -36,15 +36,13 @@ npx hypersona shapes build --developer laurens --base https://app.hypersona.org 
 npx hypersona shapes check                                                         # needs HYPERSONA_BASE_URL and HYPERSONA_PUBLISH_TOKEN
 ```
 
-`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. Merging the release pull request releases the tested draft on both (`hypersona shapes release`), then checks that the bindings in `src/kinds/` match what production serves; see [Releases](#releases). The publish credentials are in the repository secrets. A published version never changes: to change the shape, raise the version.
+`.github/workflows/shapes.yml` checks the package on staging and production for every pull request, at the version it would be released as. The package is versioned and released on its own, apart from the app: see [Releases](#releases). The publish credentials are in the repository secrets. A published version never changes.
 
 `src/kinds/` holds the typed bindings for the kinds under `generate` in `hypersona.json`. After a publish they come from what production serves:
 
 ```shell
 npx hypersona shapes pull --base https://app.hypersona.org
 ```
-
-On `main`, the workflow runs `shapes pull --check` and fails when a binding differs from what production serves.
 
 ## How it works
 
@@ -59,13 +57,18 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 
 ## Releases
 
-[release-please](https://github.com/googleapis/release-please) keeps one release pull request open on `main`. It collects the Conventional Commits since the last release: `fix:` raises the patch version, `feat:` the minor version, and `chore:`, `ci:` and `docs:` (Dependabot's `chore(deps):` too) release nothing. The pull request updates `CHANGELOG.md` and the version in `package.json`.
+[release-please](https://github.com/googleapis/release-please) keeps two release pull requests open on `main`, one for the app and one for the `workouts` shape package. Each collects the Conventional Commits since its last release: `fix:` raises the patch version, `feat:` the minor version, a `!` after the type (`feat!:`) or a `BREAKING CHANGE:` footer the major version, and `chore:`, `ci:` and `docs:` (Dependabot's `chore(deps):` too) release nothing. A commit counts for the package when it changes `shape/`, and for the app when it changes anything else.
 
-1. Merge your changes to `main`. A change to the package saves it as a draft on staging and production. The live app does not change.
-2. Try the changes against the draft with the developer's account, locally with `npm run dev`.
-3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both, and then Pages, which publishes the app from the tag.
+**The shape package.** Its release pull request raises `publish.version` in `hypersona.json` and updates `shape/CHANGELOG.md` and `shape/version.txt`. A grant on a kind covers every version with the same major, so the service refuses a change that needs a new major (a kind's class, or the shape it extends) in a minor or patch: write such a change as `feat!:`. Pull requests are checked at the version their title would give.
 
-The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If a release fails, re-run the failed jobs of its Release run. Do not push `v*` tags by hand, or release-please and the tags drift apart.
+1. Merge a change to `shape/` into `main`. release-please updates the package's release pull request, and `.github/workflows/release.yml` saves that version as a draft on staging and production, which only the developer's account can use.
+2. Try the draft with the app, locally with `npm run dev`.
+3. Merge the package's release pull request. That tags `workouts-vX.Y.Z` and releases the version on both. It never changes after that.
+4. Move the app to it: `npx hypersona shapes pull --base https://app.hypersona.org` writes `src/kinds/` for the new version. Open a pull request with the result.
+
+**The app.** Its release pull request updates `CHANGELOG.md` and the version in `package.json`. Merging it tags `vX.Y.Z`, makes the GitHub release, and publishes the app from the tag to Pages. Release the package before an app version that uses it.
+
+If a release fails, re-run the failed jobs of its Release run. Do not push tags by hand, or release-please and the tags drift apart.
 
 ## Licence
 

@@ -1,11 +1,30 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "bb3a393ef616dcbb3e5393263a046738a3cc3de1",
+  "separate-pull-requests": true,
   "packages": {
     ".": {
       "release-type": "node",
       "package-name": "pulse",
       "include-component-in-tag": false,
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "exclude-paths": [
+        "shape"
+      ]
+    },
+    "shape": {
+      "release-type": "simple",
+      "component": "workouts",
+      "package-name": "workouts",
+      "include-component-in-tag": true,
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/hypersona.json",
+          "jsonpath": "$.publish.version"
+        }
+      ]
     }
   }
 }
