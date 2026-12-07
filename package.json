@@ -1,7 +1,7 @@
 {
   "name": "pulse",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Pulse, a workout tracker with no backend: scan the machine, log your sets, follow the curve your load climbs. Kept in your own Hypersona.",
   "license": "Apache-2.0",
   "type": "module",

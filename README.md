@@ -36,7 +36,7 @@ npx hypersona shapes build --developer laurens --base https://app.hypersona.org 
 npx hypersona shapes check                                                         # needs HYPERSONA_BASE_URL and HYPERSONA_PUBLISH_TOKEN
 ```
 
-`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. A tag `v*` releases the tested draft on both (`hypersona shapes release`), then checks that the bindings in `src/kinds/` match what production serves. The publish credentials are in the repository secrets. A published version never changes: to change the shape, raise the version.
+`.github/workflows/shapes.yml` checks the package on staging and production for every pull request. Every change on `main` saves it as a draft on both (`hypersona shapes publish --draft`), which only the developer's own account can use, so you try the app against the draft before anyone else can use it. Merging the release pull request releases the tested draft on both (`hypersona shapes release`), then checks that the bindings in `src/kinds/` match what production serves; see [Releases](#releases). The publish credentials are in the repository secrets. A published version never changes: to change the shape, raise the version.
 
 `src/kinds/` holds the typed bindings for the kinds under `generate` in `hypersona.json`. After a publish they come from what production serves:
 
@@ -56,6 +56,16 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 - A machine that does two exercises has one code: two exercises can carry the same code, and a scan then asks which one. A scan result can add another exercise to its code.
 - The scanner uses the browser's `BarcodeDetector` and falls back to [jsQR](https://github.com/cozmo/jsQR) where it is missing (iOS Safari).
 - A small service worker caches the app, so it opens with no signal.
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) keeps one release pull request open on `main`. It collects the Conventional Commits since the last release: `fix:` raises the patch version, `feat:` the minor version, and `chore:`, `ci:` and `docs:` (Dependabot's `chore(deps):` too) release nothing. The pull request updates `CHANGELOG.md` and the version in `package.json`.
+
+1. Merge your changes to `main`. Pages publishes the app, and a change to the package saves it as a draft on staging and production.
+2. Try the app against the draft with the developer's account.
+3. Merge the release pull request. That tags `vX.Y.Z` and makes the GitHub release, and `.github/workflows/release.yml` then runs Shapes on the tag, which releases the package on both.
+
+The app's version (the tag) and the package's version (`publish.version` in `hypersona.json`) are separate. A release releases the package version the manifest names, and leaves a version that is already published alone, so raise `publish.version` yourself when the kinds change. If the Shapes run of a release fails, choose **Run workflow** on Shapes with the tag as the ref. Do not push `v*` tags by hand, or release-please and the tags drift apart.
 
 ## Licence
 
