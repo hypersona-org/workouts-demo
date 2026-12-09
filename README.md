@@ -23,6 +23,8 @@ You need Node 22 or later and an account on [app.hypersona.org](https://app.hype
 
 `npm run lint` runs ESLint (typescript-eslint and eslint-plugin-vue) and `npm run typecheck` runs `vue-tsc`; the Pages workflow runs both on every pull request.
 
+`.github/workflows/sonar.yml` runs SonarQube Cloud on every pull request and every push to `main` (project `hypersona-org_workouts-demo`, settings in `sonar-project.properties`), with the coverage of `npm run coverage` (the Vitest tests). It needs no token in the repository: it signs in with the workflow's own GitHub identity (secretless analysis).
+
 `npm test` runs the tests of the curves and the code reader. `npm run e2e` runs the phone checks in a browser (Playwright, Chromium on a Pixel 7 screen): logging a set by typing and stepping, and no double-tap zoom. They run the app with its data kept in memory (`e2e/fake-store.ts`, swapped in by `vite.config.ts` when `PULSE_E2E` is set), so they need no Hypersona; run `npx playwright install chromium` once first.
 
 The camera needs HTTPS or `localhost`. To try it on a phone, run `npm run dev -- --host` behind an HTTPS tunnel, or use the Pages build.
