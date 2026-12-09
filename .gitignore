@@ -4,3 +4,4 @@ dist
 shape/built.ttl
 test-results/
 playwright-report/
+coverage/
