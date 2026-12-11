@@ -178,7 +178,7 @@ export function mergeWorkouts(gym: Gym, keys: string[]): string | undefined {
   const sets = rows.flatMap((r) => [...(r.data.sets ?? [])].sort((a, b) => a.position - b.position))
     .map((s, i) => ({ ...s, position: i + 1 }))
   const live = rows.some((r) => !r.data.endTime)
-  const ends = rows.map((r) => r.data.endTime).filter((e): e is string => !!e).sort()
+  const ends = rows.map((r) => r.data.endTime).filter((e): e is string => !!e).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   const names = [...new Set(rows.map((r) => r.data.name ?? 'Workout'))]
   gym.workouts.update(into.key, { sets, endTime: live ? undefined : ends.at(-1), name: names.join(' + ') })
   for (const r of rest) gym.workouts.remove(r.key)

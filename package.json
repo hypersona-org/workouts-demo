@@ -14,6 +14,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**/*.{ts,vue} --coverage.include=scripts/**/*.mjs",
     "e2e": "playwright test",
+    "e2e:browsers": "playwright install --with-deps chromium",
     "test:client": "node --test scripts/client-document.check.mjs"
   },
   "dependencies": {
