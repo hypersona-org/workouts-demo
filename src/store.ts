@@ -114,7 +114,7 @@ export function gymOf(name: string, collections: Collections, signOut: () => voi
     const rows = s.rows as unknown as { subscribeChanges(cb: () => void): unknown } // one callback for three row types
     rows.subscribeChanges(refresh)
     s.onStatus(refresh)
-    s.ready.then(refresh)
+    void s.ready.then(refresh)
   }
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); refresh() })
 

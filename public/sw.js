@@ -23,7 +23,7 @@ self.addEventListener('fetch', (event) => {
     // The page itself: the newest when online, the kept copy when not. A sign-in coming back carries a query, which
     // must reach the page, so only the path is used to find the copy.
     event.respondWith(fetch(request).then((response) => {
-      if (response.ok) caches.open(CACHE).then((cache) => cache.put('./', response.clone()))
+      if (response.ok) void caches.open(CACHE).then((cache) => cache.put('./', response.clone()))
       return response
     }).catch(() => caches.match('./')))
     return
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(caches.match(request).then((kept) => kept ?? fetch(request).then((response) => {
     if (response.ok && url.pathname.includes('/assets/')) {
       const copy = response.clone()
-      caches.open(CACHE).then((cache) => cache.put(request, copy))
+      void caches.open(CACHE).then((cache) => cache.put(request, copy))
     }
     return response
   })))

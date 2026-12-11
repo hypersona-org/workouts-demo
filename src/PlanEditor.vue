@@ -45,7 +45,7 @@ function toggleWeekday(d: PlanDay, n: number) {
     for (const other of draft.days) if (other !== d) other.weekdays = (other.weekdays ?? []).filter((w) => w !== n)
     set.add(n)
   }
-  d.weekdays = [...set].sort()
+  d.weekdays = [...set].sort((a, b) => a - b)
 }
 function addExercise(d: PlanDay) {
   const first = exercises.value.find((e) => !(d.exercises ?? []).some((p) => p.exercise === props.gym.ref(e)))
