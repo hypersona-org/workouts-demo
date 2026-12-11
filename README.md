@@ -2,6 +2,8 @@
 
 A workout tracker with no backend of its own, on [Hypersona](https://hypersona.org). Scan the QR code on a machine, log your sets, and follow the curve your load climbs. Your exercises, workouts and plans live in your own Hypersona, typed by a `workouts` shape package, so any app or agent you allow can read them too. It installs as an app on your phone and works at the gym without signal.
 
+![Pulse's Today page: this week's workouts, today's planned leg day and the weights for each machine](docs/screenshot.png)
+
 - **Scan the machine.** Technogym codes (`http://s.technogym.com/{line}/{exercise}`) name the exercise, so a first scan adds it. Precor, Life Fitness, Cybex, Hammer Strength and Matrix codes do not, so Pulse asks once which machine it is and knows the code from then on.
 - **Log a set in two taps.** Weight and reps start at today's target, then at your last set. Done starts the rest timer, and the phone buzzes when it is over.
 - **Pick the curve.** Double progression, linear, wave or percent: Pulse works out today's weight from the plan and what you lifted last time, and draws where the curve leads.
@@ -58,6 +60,18 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 - A machine that does two exercises has one code: two exercises can carry the same code, and a scan then asks which one. A scan result can add another exercise to its code.
 - The scanner uses the browser's `BarcodeDetector` and falls back to [jsQR](https://github.com/cozmo/jsQR) where it is missing (iOS Safari).
 - A small service worker caches the app, so it opens with no signal.
+
+## Make your own
+
+This app is meant to be copied. Your copy keeps the people's data in their own Hypersona, so you still run no backend.
+
+1. **Copy it.** Fork the repository, or clone it and start a new history (`rm -rf .git && git init`). Follow [Run it](#run-it) to run your copy on your machine; it needs its own app registration for `http://localhost:5173/`.
+2. **Pick your kind of data.** It uses the `workouts` package under `shape/`, published under the developer name `laurens`: publish yours under your own name before you change it. `npx hypersona search <words>` lists the shapes on [ShapeHub](https://shapehub.org), and `npx hypersona add <package>` adds one to `hypersona.json` and writes its TypeScript binding. When no shape fits, publish your own package under your developer name: see [Publish a shape](https://developer.hypersona.org/shapes/publish/).
+3. **Name it.** Change the name in `clientDocument(...)` in `vite.config.ts`: it is the name people see when they connect.
+4. **Put it online.** Set `PUBLIC_URL` in `.github/workflows/pages.yml` to your app's address. The build serves `client.json` there, and that address is your app's client ID. Register it under **I host my own document** in the Developer area, then ask for a review: until the review, only you can connect to it. See [Register your app](https://developer.hypersona.org/apps/register/).
+5. **Write your own terms.** The texts under `legal/` are this app's, with Thundr as the one who runs it. Replace them with your own before other people use your app.
+
+Prefer to let a coding agent do it? Give Claude Code, Cursor or Codex the [Hypersona agent skill](https://developer.hypersona.org/agents/skill/) and this repository.
 
 ## Releases
 
