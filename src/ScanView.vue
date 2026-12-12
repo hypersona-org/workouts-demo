@@ -131,7 +131,7 @@ onBeforeUnmount(stopCamera)
 
 <template>
   <div class="scan" role="dialog" aria-label="Scan a machine">
-    <video ref="video" class="camera" playsinline muted aria-hidden="true"></video>
+    <video ref="video" class="camera" playsinline muted aria-hidden="true" tabindex="-1"></video>
     <div class="shade"></div>
 
     <div class="top">
