@@ -1,7 +1,7 @@
 {
   "name": "pulse",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pulse, a workout tracker with no backend: scan the machine, log your sets, follow the curve your load climbs. Kept in your own Hypersona.",
   "license": "Apache-2.0",
   "type": "module",
@@ -18,7 +18,7 @@
     "test:client": "node --test scripts/client-document.check.mjs"
   },
   "dependencies": {
-    "@hypersona-org/sdk": "0.10.0",
+    "@hypersona-org/sdk": "0.8.0",
     "@tanstack/db": "1.0.0-rc.1.7",
     "@tanstack/offline-transactions": "1.2.1",
     "jsqr": "1.4.0",
@@ -26,10 +26,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.65.2",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^10.17.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "typescript": "^6.0.3",
