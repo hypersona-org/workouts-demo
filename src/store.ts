@@ -1,7 +1,7 @@
 // Pulse's data: exercises, workouts and plans in the person's own Hypersona, typed by the workouts package on ShapeHub.
 // There is no backend: the browser talks to Hypersona directly and keeps a copy on the device, so a gym with no signal
 // still works. Writes wait and go out when the phone is back online.
-import { OAuthSession, createClient } from '@hypersona-org/sdk'
+import { OAuthError, OAuthSession, createClient } from '@hypersona-org/sdk'
 import { openSync, type Row, type Synced } from '@hypersona-org/sdk/sync'
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { exerciseShape, type Exercise } from './kinds/Exercise'
@@ -62,10 +62,15 @@ export interface Gym {
   disconnect(): Promise<void>
 }
 
-/** Finishes a sign-in that came back to the page, then opens the data, or answers undefined when not connected. */
-export async function open(onLost: () => void): Promise<Gym | undefined> {
+/**
+ * Finishes a sign-in that came back to the page, then opens the data, or answers undefined when not connected.
+ * `say` gets a sentence for the person when the sign-in did not connect.
+ */
+export async function open(onLost: () => void, say: (note: string) => void): Promise<Gym | undefined> {
   if (new URLSearchParams(location.search).has('state')) {
-    await session.complete(location.href).catch(() => undefined) // a "no" on the consent screen leaves us signed out
+    await session.complete(location.href).catch((error: unknown) => say(error instanceof OAuthError && error.code === 'access_denied'
+      ? 'Access wasn’t granted. Connect again when you’re ready.' // a "no" on the consent screen leaves us signed out
+      : 'Connecting didn’t work. Try again.'))
     history.replaceState(null, '', location.pathname)
   }
   const connection = session.connection()

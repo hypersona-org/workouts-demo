@@ -130,8 +130,9 @@ function activate(row: Row<Plan>) {
 .bar i.now { background: #8fb33d; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: -6px; }
 .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-radius: 12px; background: var(--alt); color: var(--sub); min-width: 0; }
-.cell b { font-size: 14px; font-family: var(--display); }
-.cell .tiny { min-height: 14px; }
+.cell b { font-size: 14px; line-height: 1; font-family: var(--display); }
+.cell .tiny { line-height: 14px; min-height: 14px; }
+.cell b + .tiny { margin: -1px 0 2px; font-weight: 600; }
 .cell.on { background: var(--volt-soft); outline: 1px solid var(--volt-line); color: var(--volt); }
 .cell.on .tiny:first-child { color: var(--mut); }
 .cell.today { outline: 1.5px solid var(--volt); }
@@ -141,6 +142,14 @@ function activate(row: Row<Plan>) {
 .cell[data-state='missed'] { background: var(--alt); outline: none; color: var(--sub); }
 .day-chip { font-size: 12px; padding: 4px 9px 4px 7px; }
 .day { padding: 16px; }
+/* On a phone the state sits beside the name, so the weekday and the exercises keep one line. */
+@media (max-width: 480px) {
+  .day { display: grid; grid-template-columns: 1fr auto auto; row-gap: 2px; }
+  .day .stack { display: contents; }
+  .day .meta { grid-area: 2 / 1 / auto / 3; }
+  .day .day-chip { grid-area: 1 / 2; }
+  .day > :last-child { grid-area: 1 / 3 / span 2; }
+}
 .day .title { font-size: 18px; font-family: var(--display); font-weight: 700; }
 .item { padding: 14px 16px; }
 .scheme { font-size: 18px; color: var(--ink); }

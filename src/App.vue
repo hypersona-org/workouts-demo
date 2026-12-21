@@ -17,11 +17,12 @@ import { open, session, type Gym } from './store'
 const gym = shallowRef<Gym>()
 const opening = ref(true)
 const lost = ref(false)
+const note = ref('')
 const route = ref(location.hash || '#/today')
 addEventListener('hashchange', () => { route.value = location.hash || '#/today'; scrollTo(0, 0) })
 
 onMounted(async () => {
-  gym.value = await open(() => { lost.value = true })
+  gym.value = await open(() => { lost.value = true; note.value = 'Pulse lost its connection. Connect again to carry on.' }, (text) => { note.value = text })
   opening.value = false
 })
 
@@ -34,7 +35,11 @@ const tabs = [
   { id: 'plans', label: 'Plans', icon: 'plans' },
   { id: 'progress', label: 'Progress', icon: 'progress' },
 ]
+// Escape closes the open sheet, as a tap beside it does.
+addEventListener('keydown', (event) => { if (event.key === 'Escape') document.querySelector<HTMLElement>('.scrim')?.click() })
 async function disconnect() {
+  const waiting = gym.value?.pending.value ?? 0
+  if (waiting && !confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} not saved in your Hypersona yet and will be lost. Disconnect anyway?`)) return
   await gym.value?.disconnect()
   location.reload()
 }
@@ -45,7 +50,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 <template>
   <main v-if="opening" class="page" aria-busy="true"></main>
 
-  <SignedOut v-else-if="!gym || lost" :session="session" :lost="lost" />
+  <SignedOut v-else-if="!gym || lost" :session="session" :note="note" @failed="note = $event" />
 
   <div v-else class="shell" :class="{ 'has-bar': showBar }">
     <nav class="side" aria-label="Pulse">
@@ -56,9 +61,10 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
       <div class="grow"></div>
       <WorkoutBar v-if="showBar" :gym="gym" docked />
       <a class="btn quiet block scan-side" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
-      <button class="persona pill line" type="button" @click="disconnect">
-        <span class="dot">{{ (gym.name || 'You').slice(0, 1) }}</span>{{ gym.name || 'Your Hypersona' }}<span class="mut tiny">Disconnect</span>
-      </button>
+      <div class="persona pill line">
+        <span class="dot">{{ (gym.name || 'You').slice(0, 1) }}</span><span class="who">{{ gym.name || 'Your Hypersona' }}</span>
+        <button class="mut tiny" type="button" aria-label="Disconnect Pulse" @click="disconnect">Disconnect</button>
+      </div>
     </nav>
 
     <TodayView v-if="page === 'today'" :gym="gym" />
@@ -68,7 +74,7 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
     <MachinesView v-else-if="page === 'machines'" :gym="gym" />
     <LogView v-else-if="page === 'log'" :gym="gym" :exercise-key="arg" />
     <DoneView v-else-if="page === 'done'" :gym="gym" :workout-key="arg" />
-    <AboutView v-else-if="page === 'you'" :gym="gym" :exercise-key="arg" />
+    <AboutView v-else-if="page === 'you'" :gym="gym" :exercise-key="arg" @disconnect="disconnect" />
     <TodayView v-else :gym="gym" />
 
     <ScanView v-if="page === 'scan'" :gym="gym" />
@@ -87,7 +93,9 @@ const current = (id: string) => (page.value === id || (id === 'plans' && page.va
 <style scoped>
 .has-bar :deep(.page) { padding-bottom: calc(env(safe-area-inset-bottom) + 180px); }
 .persona { justify-content: flex-start; gap: 8px; padding: 6px 12px 6px 6px; }
-.persona .tiny { margin-left: auto; }
+.persona .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.persona button { padding: 6px 0; background: none; font-weight: 600; }
+.persona button:hover { color: var(--ink); }
 .dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--coral); color: #121212; font-weight: 700; font-size: 12px; }
 .btn.scan-side { background: var(--ink); color: var(--bg); font-size: 14px; }
 </style>

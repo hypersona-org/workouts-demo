@@ -6,7 +6,14 @@ import hypersonaGlyph from './hypersona-glyph.svg'
 // The page before Connect, built like the Folio and Chronicle pages and kept in Pulse's own "Chalk and Volt" look:
 // graphite, one volt accent and condensed numbers. The picture in the middle is the built app and the consent card
 // Hypersona shows, drawn here and stored nowhere.
-const props = defineProps<{ session: unknown, lost: boolean }>()
+const props = defineProps<{ session: unknown, note: string }>()
+const emit = defineEmits<{ failed: [note: string] }>()
+// The Connect button says itself why connecting failed. Offline the reason is known here, so only this note shows.
+const notConnected = (event: Event) => {
+  if (navigator.onLine) { emit('failed', ''); return }
+  event.preventDefault()
+  emit('failed', 'You’re offline. Connect again when you’re back online.')
+}
 
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
 const SOURCE = 'https://github.com/hypersona-org/workouts-demo'
@@ -32,12 +39,11 @@ const OTHERS: [string, string][] = [
       <p class="so-kicker"><span class="so-new">New</span>Scan, log, and follow the curve</p>
       <h1 class="so-title">Your training, on a curve <span class="so-mark">you own.</span></h1>
       <p class="so-body">
-        Pulse keeps every set, plan and machine in your own Hypersona persona, not in this app. It has no backend,
-        and it works at the gym without signal.
+        Pulse keeps every set, plan and machine in your own Hypersona persona. It works at the gym without signal.
       </p>
       <div class="so-connect">
-        <p v-if="lost" class="so-note" role="status">Your connection ended. Connect again to carry on.</p>
-        <hypersona-connect :ref="connect"></hypersona-connect>
+        <p v-if="note" class="so-note" role="status">{{ note }}</p>
+        <hypersona-connect :ref="connect" @hypersona-connect-error="notConnected"></hypersona-connect>
         <p class="so-small">Hypersona asks you first, and you can stop Pulse any time.</p>
       </div>
     </section>
@@ -98,7 +104,7 @@ const OTHERS: [string, string][] = [
         <span>Your training stays in</span>
         <span class="so-made-where"><a class="so-hypersona" href="https://hypersona.org/" target="_blank" rel="noopener"><img :src="hypersonaGlyph" alt="" width="28" height="21" />Hypersona</a><span>· hosted in the EU</span></span>
       </p>
-      <p class="so-tm">Synthetic workouts only in examples. Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them; it reads the codes on their machines.</p>
+      <p class="so-tm">Technogym, Precor, Life Fitness, Cybex, Hammer Strength and Matrix are trademarks of their owners. Pulse is not affiliated with or endorsed by them; it reads the codes on their machines.</p>
     </footer>
   </main>
 </template>
