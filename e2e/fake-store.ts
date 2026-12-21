@@ -29,7 +29,7 @@ function memory<T>(name: string): Synced<T> {
       const key = `https://pod.example/${name}/${++n}`
       const row = { key, resource: key, data: structuredClone(data) } as Row<T>
       rows.set(key, row)
-      queueMicrotask(changed)
+      changed() // at once, as the real sync does: the views have moved on before insert() returns
       return copy(row)
     },
     update(key: string, patch: Record<string, unknown>) {

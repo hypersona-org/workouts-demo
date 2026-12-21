@@ -91,8 +91,10 @@ const started = computed(() => current.value ? new Date(current.value.data.start
 
 function start() {
   if (current.value) { location.hash = resumeHash(props.gym, liveDay.value); return }
-  startWorkout(props.gym, next.value?.day)
-  location.hash = resumeHash(props.gym, next.value?.day)
+  // Read once: with a workout under way, `next` is today's plan day again, not the day this one follows.
+  const day = next.value?.day
+  startWorkout(props.gym, day)
+  location.hash = resumeHash(props.gym, day)
 }
 function finish() {
   if (current.value) location.hash = endWorkout(props.gym, current.value.key, current.value.data)
@@ -114,7 +116,7 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
         <h1 class="display">Today</h1>
       </div>
       <div class="end">
-        <span v-if="gym.pending.value" class="pill line small" title="Saved on this phone, sent when it is back online">{{ gym.pending.value }} waiting to sync</span>
+        <span v-if="gym.pending.value" class="pill line small" title="Saved on this device, sent when you’re back online">{{ gym.pending.value }} waiting to be saved</span>
         <a class="round you" href="#/you" aria-label="About you"><Icon name="you" :size="20" /></a>
       </div>
     </header>
