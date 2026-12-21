@@ -304,6 +304,7 @@ void ordered
 @media (min-width: 960px) {
   .phone { display: none; }
   .desk { display: flex; }
+  .list.desk { display: block; }
   .minis { display: grid; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
   .chart-card { padding: 22px; gap: 14px; }

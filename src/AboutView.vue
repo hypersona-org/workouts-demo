@@ -4,11 +4,13 @@ import Icon from './Icon.vue'
 import type { AthleteExperience, AthleteGender } from './kinds/Athlete'
 import type { BodyMeasurement } from './kinds/BodyMeasurement'
 import { age } from './start'
-import type { Gym } from './store'
+import { BASE, type Gym } from './store'
 
 // About you: body weight and height as dated measurements, and the birth year, sex and experience on the athlete.
 // Pulse uses them only for a first weight on a machine with no sets yet.
 const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
+defineEmits<{ disconnect: [] }>()
+const ACCESS = `${BASE}/admin/apps`
 
 const kg = ref(75)
 const cm = ref(175)
@@ -128,7 +130,11 @@ function save() {
       </div>
     </section>
 
-    <p class="note"><i></i><span>Kept in your Hypersona the way health records keep it: body weight and height as dated measurements with their standard codes, so other health apps you allow can read them.</span></p>
+    <p class="note"><i></i><span>Kept in your Hypersona as dated measurements, so other health apps you allow can read them.</span></p>
+    <p class="mut small connected">
+      Pulse works in {{ gym.name || 'your Hypersona' }}. It sees only this persona.<br />
+      <a :href="ACCESS" target="_blank" rel="noopener">Manage what Pulse can see</a> · <button type="button" @click="$emit('disconnect')">Disconnect Pulse</button>
+    </p>
   </main>
 </template>
 
@@ -136,6 +142,8 @@ function save() {
 .page { gap: 16px; padding-bottom: calc(env(safe-area-inset-bottom) + 32px); }
 .strong { font-weight: 600; }
 .save { min-height: 40px; padding: 8px 18px; font-size: 15px; }
+.connected { margin: 0; text-align: center; line-height: 2; }
+.connected a, .connected button { padding: 6px 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; }
 .intro { gap: 6px; }
 .lede { margin: 0; font-size: 15px; }
 .body, .about { display: flex; flex-direction: column; gap: 14px; border-radius: 24px; }

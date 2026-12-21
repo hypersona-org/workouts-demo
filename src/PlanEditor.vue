@@ -171,7 +171,7 @@ function remove() {
         </div>
 
         <button class="btn quiet" type="button" :disabled="!exercises.length" @click="addExercise(d)"><Icon name="plus" :size="18" />Add an exercise</button>
-        <p v-if="!exercises.length" class="small mut" style="margin:0">Scan a machine or add one under Machines first.</p>
+        <p v-if="!exercises.length" class="small mut" style="margin:0"><a href="#/scan">Scan a machine</a> or <a href="#/machines">add one by hand</a> first.</p>
       </section>
 
       <button class="btn quiet block" type="button" @click="addDay"><Icon name="plus" :size="18" />Add a day</button>
