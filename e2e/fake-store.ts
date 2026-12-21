@@ -52,7 +52,9 @@ function memory<T>(name: string): Synced<T> {
   return synced as unknown as Synced<T>
 }
 
+/** `?empty` opens without the samples, `?signed-out` as someone who has not connected yet. */
 export async function open(): Promise<Gym | undefined> {
+  if (new URLSearchParams(location.search).has('signed-out')) return undefined
   const gym = gymOf('Sam', {
     exercises: memory('exercises'), workouts: memory('workouts'), plans: memory('plans'),
     measurements: memory('measurements'), athletes: memory('athletes'),

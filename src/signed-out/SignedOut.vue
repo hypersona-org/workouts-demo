@@ -8,9 +8,12 @@ import hypersonaGlyph from './hypersona-glyph.svg'
 // Hypersona shows, drawn here and stored nowhere.
 const props = defineProps<{ session: unknown, note: string }>()
 const emit = defineEmits<{ failed: [note: string] }>()
-const notConnected = () => emit('failed', navigator.onLine
-  ? 'Pulse can’t reach Hypersona right now. Try again in a moment.'
-  : 'You’re offline. Connect again when you’re back online.')
+// The Connect button says itself why connecting failed. Offline the reason is known here, so only this note shows.
+const notConnected = (event: Event) => {
+  if (navigator.onLine) { emit('failed', ''); return }
+  event.preventDefault()
+  emit('failed', 'You’re offline. Connect again when you’re back online.')
+}
 
 const ICON = `${import.meta.env.BASE_URL}icon.svg`
 const SOURCE = 'https://github.com/hypersona-org/workouts-demo'
