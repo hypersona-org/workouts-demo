@@ -8,7 +8,7 @@
   --line: #2d322e;
   --ink: #f1f4ee;
   --mut: #9aa39b;
-  --sub: #6b736c;
+  --sub: #8c958d;
   --volt: #c6f35e;
   --volt-ink: #121a05;
   --volt-soft: #232b14;
@@ -82,6 +82,8 @@ h2.display { font-size: 26px; }
   -webkit-backdrop-filter: blur(16px);
   z-index: 20;
 }
+/* The page fades out under the bar, so no text shows beside it. */
+.shell:has(> .tabbar)::after { content: ''; position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; height: calc(env(safe-area-inset-bottom) + 112px); background: linear-gradient(transparent, var(--bg) 65%); pointer-events: none; }
 .tab { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 999px; color: var(--mut); text-decoration: none; font-weight: 700; font-size: 14px; }
 .tab[aria-current='page'] { background: var(--volt); color: var(--volt-ink); padding: 10px 16px; }
 .tab .label { display: none; }
@@ -99,7 +101,7 @@ h2.display { font-size: 26px; }
   .side .nav[aria-current='page'] { background: var(--volt); color: var(--volt-ink); font-weight: 700; }
   .side .nav:not([aria-current='page']) svg { color: var(--mut); }
   .side .grow { flex: 1; }
-  .tabbar { display: none; }
+  .tabbar, .shell:has(> .tabbar)::after { display: none; }
   .page { padding: 28px 24px 48px; max-width: 760px; margin: 0; }
   .page.wide { max-width: 1180px; }
 }

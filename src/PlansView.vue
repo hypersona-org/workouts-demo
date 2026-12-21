@@ -33,13 +33,14 @@ const schedule = computed(() => Array.from({ length: 7 }, (_, i) => {
 
 /** A plan day's state this week: in progress first, then the next planned, then the last done, then missed. */
 const RANK: Record<State, number> = { live: 0, planned: 1, done: 2, missed: 3 }
+// The row names the plan day's weekday already, so the chip names one only when there are several.
 function weekState(d: PlanDay): { state: State, detail: string } | undefined {
   const cells = schedule.value.filter((c) => c.day?.position === d.position && c.state)
   const pick = cells.sort((a, b) => RANK[a.state!] - RANK[b.state!] || (a.state === 'done' ? b.n - a.n : a.n - b.n))[0]
   if (!pick?.state) return undefined
   const current = props.gym.current.value
   if (pick.state === 'live' && current) return { state: 'live', detail: minutes(current.data.startTime) }
-  return { state: pick.state, detail: pick.n === todayIso ? 'today' : weekdayName(pick.n) }
+  return { state: pick.state, detail: pick.n === todayIso ? 'today' : (d.weekdays?.length ?? 0) > 1 ? weekdayName(pick.n) : '' }
 }
 
 const open = ref<number | undefined>(ordered(props.gym.activePlan.value?.data.days)[0]?.position)
@@ -130,8 +131,9 @@ function activate(row: Row<Plan>) {
 .bar i.now { background: #8fb33d; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: -6px; }
 .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-radius: 12px; background: var(--alt); color: var(--sub); min-width: 0; }
-.cell b { font-size: 14px; font-family: var(--display); }
-.cell .tiny { min-height: 14px; }
+.cell b { font-size: 14px; line-height: 1; font-family: var(--display); }
+.cell .tiny { line-height: 14px; min-height: 14px; }
+.cell b + .tiny { margin: -1px 0 2px; font-weight: 600; }
 .cell.on { background: var(--volt-soft); outline: 1px solid var(--volt-line); color: var(--volt); }
 .cell.on .tiny:first-child { color: var(--mut); }
 .cell.today { outline: 1.5px solid var(--volt); }
