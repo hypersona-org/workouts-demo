@@ -33,14 +33,13 @@ const schedule = computed(() => Array.from({ length: 7 }, (_, i) => {
 
 /** A plan day's state this week: in progress first, then the next planned, then the last done, then missed. */
 const RANK: Record<State, number> = { live: 0, planned: 1, done: 2, missed: 3 }
-// The row names the plan day's weekday already, so the chip names one only when there are several.
 function weekState(d: PlanDay): { state: State, detail: string } | undefined {
   const cells = schedule.value.filter((c) => c.day?.position === d.position && c.state)
   const pick = cells.sort((a, b) => RANK[a.state!] - RANK[b.state!] || (a.state === 'done' ? b.n - a.n : a.n - b.n))[0]
   if (!pick?.state) return undefined
   const current = props.gym.current.value
   if (pick.state === 'live' && current) return { state: 'live', detail: minutes(current.data.startTime) }
-  return { state: pick.state, detail: pick.n === todayIso ? 'today' : (d.weekdays?.length ?? 0) > 1 ? weekdayName(pick.n) : '' }
+  return { state: pick.state, detail: pick.n === todayIso ? 'today' : weekdayName(pick.n) }
 }
 
 const open = ref<number | undefined>(ordered(props.gym.activePlan.value?.data.days)[0]?.position)
@@ -143,6 +142,14 @@ function activate(row: Row<Plan>) {
 .cell[data-state='missed'] { background: var(--alt); outline: none; color: var(--sub); }
 .day-chip { font-size: 12px; padding: 4px 9px 4px 7px; }
 .day { padding: 16px; }
+/* On a phone the state sits beside the name, so the weekday and the exercises keep one line. */
+@media (max-width: 480px) {
+  .day { display: grid; grid-template-columns: 1fr auto auto; row-gap: 2px; }
+  .day .stack { display: contents; }
+  .day .meta { grid-area: 2 / 1 / auto / 3; }
+  .day .day-chip { grid-area: 1 / 2; }
+  .day > :last-child { grid-area: 1 / 3 / span 2; }
+}
 .day .title { font-size: 18px; font-family: var(--display); font-weight: 700; }
 .item { padding: 14px 16px; }
 .scheme { font-size: 18px; color: var(--ink); }
