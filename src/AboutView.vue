@@ -82,7 +82,7 @@ function save() {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page roomy">
     <header class="head">
       <a class="round" :href="back" aria-label="Back"><Icon name="back" /></a>
       <span class="mut small strong">You</span>
@@ -94,41 +94,43 @@ function save() {
       <p class="mut lede">For a first weight on a machine you have not used yet. After one session, your own sets take over.</p>
     </div>
 
-    <section class="sheet pad body">
-      <div class="pickers">
-        <div class="picker">
-          <div class="top"><span>Body weight</span><span>kg</span></div>
-          <input class="value" inputmode="decimal" :value="kg" aria-label="Body weight in kg" @change="typed('kg', $event)" />
-          <div class="steps"><button type="button" @click="step('kg', -1)">−1</button><button type="button" @click="step('kg', 1)">+1</button></div>
+    <div class="two">
+      <section class="sheet pad body">
+        <div class="pickers">
+          <div class="picker">
+            <div class="top"><span>Body weight</span><span>kg</span></div>
+            <input class="value" inputmode="decimal" :value="kg" aria-label="Body weight in kg" @change="typed('kg', $event)" />
+            <div class="steps"><button type="button" @click="step('kg', -1)">−1</button><button type="button" @click="step('kg', 1)">+1</button></div>
+          </div>
+          <div class="picker">
+            <div class="top"><span>Height</span><span>cm</span></div>
+            <input class="value" inputmode="numeric" :value="cm" aria-label="Height in cm" @change="typed('cm', $event)" />
+            <div class="steps"><button type="button" @click="step('cm', -1)">−1</button><button type="button" @click="step('cm', 1)">+1</button></div>
+          </div>
         </div>
-        <div class="picker">
-          <div class="top"><span>Height</span><span>cm</span></div>
-          <input class="value" inputmode="numeric" :value="cm" aria-label="Height in cm" @change="typed('cm', $event)" />
-          <div class="steps"><button type="button" @click="step('cm', -1)">−1</button><button type="button" @click="step('cm', 1)">+1</button></div>
-        </div>
-      </div>
-      <span class="tiny sub">{{ weighed }}</span>
-    </section>
+        <span class="tiny sub">{{ weighed }}</span>
+      </section>
 
-    <section class="sheet pad about">
-      <label class="born">
-        <span class="stack"><b>Born</b><span class="tiny mut">{{ years !== undefined ? `Age ${years}` : 'The year is enough' }}</span></span>
-        <input class="year num" inputmode="numeric" placeholder="1990" :value="born ?? ''" aria-label="Year you were born" @change="typed('born', $event)" />
-      </label>
-      <p v-if="!bornOk" class="notice" role="alert">That year looks off. Type the four digits, such as 1985.</p>
-      <div class="group">
-        <span class="small mut strong">Sex, for the strength tables · optional</span>
-        <div class="segment wide" role="group" aria-label="Sex">
-          <button v-for="o in SEXES" :key="o.value" type="button" :aria-pressed="sex === o.value" @click="sex = sex === o.value ? 'Unknown' : o.value">{{ o.label }}</button>
+      <section class="sheet pad about">
+        <label class="born">
+          <span class="stack"><b>Born</b><span class="tiny mut">{{ years !== undefined ? `Age ${years}` : 'The year is enough' }}</span></span>
+          <input class="year num" inputmode="numeric" placeholder="1990" :value="born ?? ''" aria-label="Year you were born" @change="typed('born', $event)" />
+        </label>
+        <p v-if="!bornOk" class="notice" role="alert">That year looks off. Type the four digits, such as 1985.</p>
+        <div class="group">
+          <span class="small mut strong">Sex, for the strength tables · optional</span>
+          <fieldset class="segment wide" aria-label="Sex">
+            <button v-for="o in SEXES" :key="o.value" type="button" :aria-pressed="sex === o.value" @click="sex = sex === o.value ? 'Unknown' : o.value">{{ o.label }}</button>
+          </fieldset>
         </div>
-      </div>
-      <div class="group">
-        <span class="small mut strong">Training on machines</span>
-        <div class="segment wide" role="group" aria-label="Training on machines">
-          <button v-for="o in LEVELS" :key="o.value" type="button" :aria-pressed="experience === o.value" @click="experience = o.value">{{ o.label }}</button>
+        <div class="group">
+          <span class="small mut strong">Training on machines</span>
+          <fieldset class="segment wide" aria-label="Training on machines">
+            <button v-for="o in LEVELS" :key="o.value" type="button" :aria-pressed="experience === o.value" @click="experience = o.value">{{ o.label }}</button>
+          </fieldset>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <p class="note"><i></i><span>Kept in your Hypersona as dated measurements, so other health apps you allow can read them.</span></p>
     <p class="mut small connected">
@@ -139,6 +141,7 @@ function save() {
 </template>
 
 <style scoped>
+.two { display: flex; flex-direction: column; gap: 16px; }
 .page { gap: 16px; padding-bottom: calc(env(safe-area-inset-bottom) + 32px); }
 .strong { font-weight: 600; }
 .save { min-height: 40px; padding: 8px 18px; font-size: 15px; }
@@ -152,10 +155,17 @@ function save() {
 .year { width: 96px; text-align: center; font-size: 22px; padding: 10px 12px; border-radius: 14px; background: var(--alt); border: 1px solid transparent; }
 .year:focus { outline: none; border-color: var(--volt); }
 .group { display: flex; flex-direction: column; gap: 8px; }
-.segment.wide { display: flex; gap: 4px; padding: 6px; background: var(--alt); }
+.segment.wide { min-width: 0; margin: 0; border: 0; display: flex; gap: 4px; padding: 6px; background: var(--alt); }
 /* Each option sizes to its label with even room around it, so a longer one like "Under a year" is not squeezed. */
 .segment.wide button { flex: 1 1 auto; min-height: 48px; padding: 14px 20px; font-size: 15px; white-space: nowrap; }
 .segment.wide button[aria-pressed='true'] { background: var(--volt); color: var(--volt-ink); font-weight: 700; }
 .note { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--alt); color: var(--mut); font-size: 13px; line-height: 1.4; }
 .note i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 999px; background: var(--sky); }
+@media (min-width: 1180px) {
+  .page.roomy { max-width: 1020px; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .pickers { flex: 1; }
+  .pickers .picker { justify-content: space-between; }
+  .pickers .picker .value { font-size: 72px; }
+}
 </style>

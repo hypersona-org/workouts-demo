@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import DayView from './DayView.vue'
 import Icon from './Icon.vue'
+import LastTime from './LastTime.vue'
 import StateChip from './StateChip.vue'
 import StateMark from './StateMark.vue'
 import { addSamples } from './samples'
@@ -9,6 +10,7 @@ import { dayKey, dayStatus, workoutsOn } from './states'
 import { monday, nextDay, ordered, planWeek, sameDay, type Gym } from './store'
 import { endWorkout, minutes, onMachine, resumeHash, scheme, startWorkout, summary, targetFor } from './training'
 import { weight } from './curves'
+import { useWide } from './wide'
 
 const props = defineProps<{ gym: Gym }>()
 const today = new Date()
@@ -75,6 +77,9 @@ const items = computed(() => ordered(shownDay.value?.exercises).map((p) => {
   const top = sets.reduce((m, s) => Math.max(m, s.weight ?? 0), 0)
   return { p, row, sets, state, top, target: row ? targetFor(props.gym, row) : undefined }
 }))
+// A wide screen has room for how these machines went before, under the workout.
+const wide = useWide()
+const machines = computed(() => items.value.flatMap((i) => (i.row ? [i.row] : [])))
 const weekOfPlan = computed(() => plan.value ? planWeek(plan.value.data) + 1 : 0)
 const doneSets = computed(() => current.value?.data.sets?.length ?? 0)
 const machinesDone = computed(() => new Set((current.value?.data.sets ?? []).map((s) => s.exercise)).size)
@@ -106,10 +111,14 @@ async function samples() {
 }
 const empty = computed(() => props.gym.exerciseRows.value.length === 0 && props.gym.planRows.value.length === 0)
 const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.value.date.toLocaleDateString('en-GB', { weekday: 'long' })) : '')
+const machinesTitle = computed(() => {
+  if (current.value) return 'In this workout'
+  return isToday.value ? 'Today’s machines' : `${nextWhen.value}’s machines`
+})
 </script>
 
 <template>
-  <main class="page">
+  <main class="page roomy">
     <header class="head">
       <div class="stack">
         <span class="mut small">{{ dayLabel }}</span>
@@ -143,94 +152,101 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
     <DayView v-if="pickedOther" :gym="gym" :day="pickedOther" />
     <DayView v-else-if="manageToday" :gym="gym" :day="dayKey(today)" select @done="manageToday = false" />
     <template v-else>
-    <section v-if="empty" class="sheet empty">
-      <h2 class="display">Start with a plan</h2>
-      <p class="mut" style="margin:0">Scan the first machine you use, make a plan, or look around with a sample plan and eight weeks of made-up workouts.</p>
-      <button class="btn primary block" type="button" :disabled="adding" @click="samples">{{ adding ? 'Adding…' : 'Add a sample plan' }}</button>
-      <div class="grid2" style="width:100%">
-        <a class="btn quiet" href="#/scan"><Icon name="scan" :size="18" />Scan</a>
-        <a class="btn quiet" href="#/plan/new"><Icon name="plus" :size="18" />New plan</a>
-      </div>
-    </section>
+      <div class="cols" :class="{ one: !items.length }">
+        <div class="col">
+          <section v-if="empty" class="sheet empty">
+            <h2 class="display">Start with a plan</h2>
+            <p class="mut" style="margin:0">Scan the first machine you use, make a plan, or look around with a sample plan and eight weeks of made-up workouts.</p>
+            <button class="btn primary block" type="button" :disabled="adding" @click="samples">{{ adding ? 'Adding…' : 'Add a sample plan' }}</button>
+            <div class="grid2" style="width:100%">
+              <a class="btn quiet" href="#/scan"><Icon name="scan" :size="18" />Scan</a>
+              <a class="btn quiet" href="#/plan/new"><Icon name="plus" :size="18" />New plan</a>
+            </div>
+          </section>
 
-    <!-- In progress: the one volt card, the thing to do now. -->
-    <section v-else-if="current" class="hero live" aria-label="Workout in progress">
-      <div class="hero-top"><StateChip state="live" :detail="minutes(current.data.startTime)" on-volt /><span class="dim">started {{ started }}</span></div>
-      <h2 class="display big">{{ current.data.name }}</h2>
-      <div v-if="items.length" class="segments" aria-hidden="true">
-        <i v-for="i in items" :key="i.p.position" :class="i.state"></i>
-      </div>
-      <span class="hero-meta">{{ machinesDone }} of {{ items.length || machinesDone }} {{ (items.length || machinesDone) === 1 ? 'machine' : 'machines' }} · {{ doneSets }} {{ doneSets === 1 ? 'set' : 'sets' }}</span>
-      <button class="btn dark block" type="button" @click="start">{{ resumeTo ? `Continue on ${resumeTo}` : 'Continue workout' }}</button>
-      <button class="btn ghost on-volt" type="button" @click="finish">Finish workout</button>
-    </section>
+          <!-- In progress: the one volt card, the thing to do now. -->
+          <section v-else-if="current" class="hero live" aria-label="Workout in progress">
+            <div class="hero-top"><StateChip state="live" :detail="minutes(current.data.startTime)" on-volt /><span class="dim">started {{ started }}</span></div>
+            <h2 class="display big">{{ current.data.name }}</h2>
+            <div v-if="items.length" class="segments" aria-hidden="true">
+              <i v-for="i in items" :key="i.p.position" :class="i.state"></i>
+            </div>
+            <span class="hero-meta">{{ machinesDone }} of {{ items.length || machinesDone }} {{ (items.length || machinesDone) === 1 ? 'machine' : 'machines' }} · {{ doneSets }} {{ doneSets === 1 ? 'set' : 'sets' }}</span>
+            <button class="btn dark block" type="button" @click="start">{{ resumeTo ? `Continue on ${resumeTo}` : 'Continue workout' }}</button>
+            <button class="btn ghost on-volt" type="button" @click="finish">Finish workout</button>
+          </section>
 
-    <template v-if="earlierToday.length">
-      <div class="row-head"><h2 class="section">Earlier today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
-      <a v-for="w in earlierToday" :key="w.key" class="sheet earlier" :href="`#/done/${encodeURIComponent(w.key)}`">
-        <StateChip state="done" :detail="minutes(w.data.startTime, w.data.endTime)" />
-        <span class="grow strong">{{ w.data.name ?? 'Workout' }}</span>
-        <span class="mut small">{{ w.data.sets?.length ?? 0 }} sets</span>
-        <Icon name="chev" class="sub" :size="16" />
-      </a>
-    </template>
+          <template v-if="earlierToday.length">
+            <div class="row-head"><h2 class="section">Earlier today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
+            <a v-for="w in earlierToday" :key="w.key" class="sheet earlier" :href="`#/done/${encodeURIComponent(w.key)}`">
+              <StateChip state="done" :detail="minutes(w.data.startTime, w.data.endTime)" />
+              <span class="grow strong">{{ w.data.name ?? 'Workout' }}</span>
+              <span class="mut small">{{ w.data.sets?.length ?? 0 }} sets</span>
+              <Icon name="chev" class="sub" :size="16" />
+            </a>
+          </template>
 
-    <div v-if="!current && todayCount > 1" class="row-head"><h2 class="section">{{ todayCount }} workouts today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
-    <!-- Done: quiet, ink check, no volt. -->
-    <a v-if="doneToday && doneSummary" class="sheet done-today" :href="`#/done/${encodeURIComponent(doneToday.key)}`">
-      <div class="done-top"><StateChip state="done" :detail="doneSummary.minutes" /><span class="mut small">See workout <Icon name="chev" :size="14" /></span></div>
-      <h2 class="display mid">{{ doneToday.data.name ?? 'Workout' }}</h2>
-      <div class="done-figures">
-        <div><b class="num">{{ doneSummary.sets }}</b><span class="tiny mut">sets</span></div>
-        <div><b class="num">{{ doneSummary.machines.length }}</b><span class="tiny mut">{{ doneSummary.machines.length === 1 ? 'machine' : 'machines' }}</span></div>
-        <div><b class="num">{{ doneSummary.lifted.toLocaleString('en-GB') }}</b><span class="tiny mut">kg lifted</span></div>
-      </div>
-    </a>
+          <div v-if="!current && todayCount > 1" class="row-head"><h2 class="section">{{ todayCount }} workouts today</h2><button class="link-btn" type="button" @click="manageToday = true">Select</button></div>
+          <!-- Done: quiet, ink check, no volt. -->
+          <a v-if="doneToday && doneSummary" class="sheet done-today" :href="`#/done/${encodeURIComponent(doneToday.key)}`">
+            <div class="done-top"><StateChip state="done" :detail="doneSummary.minutes" /><span class="mut small">See workout <Icon name="chev" :size="14" /></span></div>
+            <h2 class="display mid">{{ doneToday.data.name ?? 'Workout' }}</h2>
+            <div class="done-figures">
+              <div><b class="num">{{ doneSummary.sets }}</b><span class="tiny mut">sets</span></div>
+              <div><b class="num">{{ doneSummary.machines.length }}</b><span class="tiny mut">{{ doneSummary.machines.length === 1 ? 'machine' : 'machines' }}</span></div>
+              <div><b class="num">{{ doneSummary.lifted.toLocaleString('en-GB') }}</b><span class="tiny mut">kg lifted</span></div>
+            </div>
+          </a>
 
-    <h2 v-if="!empty && !current && next && doneToday" class="section">Next up</h2>
-    <!-- Planned: an outlined card; volt only on the button. -->
-    <section v-if="!empty && !current && next" class="sheet planned-card" :class="{ later: !isToday }">
-      <div class="hero-top"><StateChip state="planned" :detail="nextWhen" /><span v-if="plan" class="mut small">week {{ weekOfPlan }} of {{ plan.data.weeks ?? '…' }}</span></div>
-      <div class="stack">
-        <span v-if="muscles !== next.day.name" class="mut small strong">{{ next.day.name }}</span>
-        <h2 class="display big">{{ muscles }}</h2>
-      </div>
-      <div class="chips">
-        <span v-for="i in items.slice(0, 3)" :key="i.p.position" class="pill">{{ i.p.name ?? i.row?.data.name }}</span>
-        <span v-if="items.length > 3" class="pill">+{{ items.length - 3 }}</span>
-      </div>
-      <button class="btn block" :class="isToday ? 'primary' : 'quiet'" type="button" @click="start">{{ isToday ? 'Start workout' : 'Start it today' }}</button>
-    </section>
+          <h2 v-if="!empty && !current && next && doneToday" class="section">Next up</h2>
+          <!-- Planned: an outlined card; volt only on the button. -->
+          <section v-if="!empty && !current && next" class="sheet planned-card" :class="{ later: !isToday }">
+            <div class="hero-top"><StateChip state="planned" :detail="nextWhen" /><span v-if="plan" class="mut small">week {{ weekOfPlan }} of {{ plan.data.weeks ?? '…' }}</span></div>
+            <div class="stack">
+              <span v-if="muscles !== next.day.name" class="mut small strong">{{ next.day.name }}</span>
+              <h2 class="display big">{{ muscles }}</h2>
+            </div>
+            <div class="chips">
+              <span v-for="i in items.slice(0, 3)" :key="i.p.position" class="pill">{{ i.p.name ?? i.row?.data.name }}</span>
+              <span v-if="items.length > 3" class="pill">+{{ items.length - 3 }}</span>
+            </div>
+            <button class="btn block" :class="isToday ? 'primary' : 'quiet'" type="button" @click="start">{{ isToday ? 'Start workout' : 'Start it today' }}</button>
+          </section>
 
-    <section v-else-if="!empty && !current" class="sheet empty">
-      <h2 class="display">Nothing planned this week</h2>
-      <p class="mut" style="margin:0">Give a plan's days a weekday, or start a free workout by scanning a machine.</p>
-      <a class="btn primary block" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
-    </section>
+          <section v-else-if="!empty && !current" class="sheet empty">
+            <h2 class="display">Nothing planned this week</h2>
+            <p class="mut" style="margin:0">Give a plan's days a weekday, or start a free workout by scanning a machine.</p>
+            <a class="btn primary block" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
+          </section>
+        </div>
 
-    <template v-if="items.length">
-      <h2 class="section">{{ current ? 'In this workout' : isToday ? 'Today’s machines' : `${nextWhen}’s machines` }}</h2>
-      <div class="list">
-        <a v-for="i in items" :key="i.p.position" class="row" :class="{ now: i.state === 'live' }" :href="i.row ? `#/log/${encodeURIComponent(i.row.key)}` : '#/machines'">
-          <span v-if="i.state" class="row-mark"><StateMark :state="i.state" :size="i.state === 'done' ? 20 : 14" /></span>
-          <div class="grow stack">
-            <span class="title">{{ i.p.name ?? i.row?.data.name ?? 'Missing exercise' }}</span>
-            <span class="meta">
-              <template v-if="i.state === 'done'">{{ i.sets.length }} {{ i.sets.length === 1 ? 'set' : 'sets' }} · top {{ weight(i.top) }} kg</template>
-              <template v-else-if="i.state === 'live'">On it now · {{ i.sets.length }} of {{ i.p.sets }} sets</template>
-              <template v-else>{{ [i.row?.data.brand, i.row?.data.line].filter(Boolean).join(' ') || 'Free exercise' }} · {{ scheme(i.p) }}</template>
-            </span>
+        <div v-if="items.length" class="col beside">
+          <h2 class="section">{{ machinesTitle }}</h2>
+          <div class="list">
+            <a v-for="i in items" :key="i.p.position" class="row" :class="{ now: i.state === 'live' }" :href="i.row ? `#/log/${encodeURIComponent(i.row.key)}` : '#/machines'">
+              <span v-if="i.state" class="row-mark"><StateMark :state="i.state" :size="i.state === 'done' ? 20 : 14" /></span>
+              <div class="grow stack">
+                <span class="title">{{ i.p.name ?? i.row?.data.name ?? 'Missing exercise' }}</span>
+                <span class="meta">
+                  <template v-if="i.state === 'done'">{{ i.sets.length }} {{ i.sets.length === 1 ? 'set' : 'sets' }} · top {{ weight(i.top) }} kg</template>
+                  <template v-else-if="i.state === 'live'">On it now · {{ i.sets.length }} of {{ i.p.sets }} sets</template>
+                  <template v-else>{{ [i.row?.data.brand, i.row?.data.line].filter(Boolean).join(' ') || 'Free exercise' }} · {{ scheme(i.p) }}</template>
+                </span>
+              </div>
+              <span v-if="i.target && i.state !== 'done'" class="num target">{{ weight(i.target.weight) }} kg</span>
+              <Icon name="chev" class="sub" :size="18" />
+            </a>
           </div>
-          <span v-if="i.target && i.state !== 'done'" class="num target">{{ weight(i.target.weight) }} kg</span>
-          <Icon name="chev" class="sub" :size="18" />
-        </a>
+        </div>
       </div>
-    </template>
+      <LastTime v-if="wide && !empty" :gym="gym" :machines="machines" :started="current?.data.startTime" />
     </template>
   </main>
 </template>
 
 <style scoped>
+/* A phone keeps one column; a wide screen puts the machines beside the workout. */
+.cols, .col { display: contents; }
 .end { display: flex; align-items: center; gap: 8px; }
 .you { text-decoration: none; color: var(--ink); }
 @media (min-width: 960px) { .you { display: none; } }
@@ -280,4 +296,17 @@ const nextWhen = computed(() => next.value ? (isToday.value ? 'Today' : next.val
 .row.now { background: var(--volt-soft); }
 .row-head { display: flex; justify-content: space-between; align-items: baseline; }
 .link-btn { background: none; border: 0; color: var(--volt); font: inherit; font-weight: 600; padding: 4px 0; cursor: pointer; }
+@media (min-width: 1180px) {
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .cols.one { grid-template-columns: minmax(0, 720px); }
+  .col { display: flex; flex-direction: column; gap: 16px; }
+  .cols .section { font-size: 18px; margin: 0; }
+  .hero, .planned-card { min-height: 326px; justify-content: space-between; }
+  .beside { gap: 10px; min-height: 326px; padding-top: 18px; border-radius: 28px; background: var(--sheet); }
+  .beside .section { padding: 0 18px; }
+  .beside .list { border-radius: 0 0 28px 28px; }
+  .beside .row { padding: 12px 18px; }
+  .week { padding: 8px; border-radius: 22px; background: var(--sheet); }
+  .week .day { flex: 1; }
+}
 </style>

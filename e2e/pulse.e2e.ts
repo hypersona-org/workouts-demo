@@ -377,3 +377,62 @@ test('a failed connect shows one reason, not two', async ({ page, context }) => 
   await expect(page.getByText('You’re offline. Connect again when you’re back online.')).toBeVisible()
   await expect(page.locator('hypersona-connect').first()).not.toContainText('did not answer')
 })
+
+// A wide window shows side by side what a phone shows below each other.
+test.describe('on a wide window', () => {
+  test.use({ viewport: { width: 1440, height: 960 }, isMobile: false, hasTouch: false })
+
+  test('Today puts the machines beside the workout, and shows how they went last time', async ({ page }) => {
+    await page.goto('/#/today')
+    const machines = page.getByRole('heading', { name: /machines$/ })
+    const card = page.locator('.planned-card')
+    await expect(machines).toBeVisible()
+    const [left, right] = [await card.boundingBox(), await machines.boundingBox()]
+    expect(right!.x).toBeGreaterThan(left!.x + left!.width)
+
+    const last = page.getByRole('region', { name: 'Last time' })
+    const first = last.getByRole('link').first()
+    await expect(first).toContainText(/kg × \d+/)
+    await first.click()
+    await expect(page).toHaveURL(/#\/progress\//)
+  })
+
+  test('the workout under way is not its own last time', async ({ page }) => {
+    await page.goto(CHEST_PRESS)
+    await page.getByLabel('Weight', { exact: true }).fill('99')
+    await page.getByLabel('Reps', { exact: true }).fill('7')
+    await page.getByRole('button', { name: 'Done, start rest' }).click()
+    await expect(page.getByText('99 kg × 7')).toBeVisible()
+    await page.goto('/#/today')
+    await expect(page.getByRole('region', { name: 'Workout in progress' })).toBeVisible()
+    await expect(page.getByText('99 kg × 7')).toHaveCount(0)
+  })
+
+  test('Plans shows every day open side by side, and folds them when the window gets narrow', async ({ page }) => {
+    await page.goto('/#/plans')
+    const days = ['Push A', 'Pull A', 'Legs'].map((name) => page.getByRole('region', { name }))
+    for (const day of days) await expect(day.getByRole('link').first()).toBeVisible()
+    const boxes = await Promise.all(days.map((day) => day.boundingBox()))
+    expect(new Set(boxes.map((box) => box!.y)).size).toBe(1)
+    await expect(page.getByRole('link', { name: /Leg curl/ })).toHaveCount(1)
+
+    await page.setViewportSize({ width: 900, height: 900 })
+    await expect(page.getByRole('button', { name: /Legs/ })).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('link', { name: /Leg curl/ })).toHaveCount(0)
+  })
+
+  test('no page is wider than the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 900 })
+    for (const path of ['today', 'plans', 'machines', 'you']) {
+      await page.goto(`/#/${path}`)
+      await expect(page.locator('main h1')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
+test('a phone shows no last time on Today', async ({ page }) => {
+  await page.goto('/#/today')
+  await expect(page.getByRole('heading', { name: /machines$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Last time' })).toHaveCount(0)
+})

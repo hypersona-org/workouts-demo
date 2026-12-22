@@ -56,6 +56,26 @@ export function topSet(session: Session): DoneSet | undefined {
   return [...session.sets].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || b.reps - a.reps)[0]
 }
 
+/** The top set of each of the last sessions with a weight, oldest first. */
+export function topWeights(sessions: Session[], most = 8): { weight: number, reps: number }[] {
+  return sessions.flatMap((s) => {
+    const top = topSet(s)
+    return top?.weight === undefined ? [] : [{ weight: top.weight, reps: top.reps }]
+  }).slice(-most)
+}
+
+/** A line through the values from left to right, as an SVG path in a box of this size. Equal values run along the bottom. */
+export function sparkline(values: number[], width: number, height: number, inset = 4): string {
+  const low = Math.min(...values)
+  const range = Math.max(Math.max(...values) - low, 1)
+  const across = (width - 2 * inset) / Math.max(values.length - 1, 1)
+  return values.map((value, i) => {
+    const x = inset + i * across
+    const y = height - inset - ((value - low) / range) * (height - 2 * inset)
+    return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`
+  }).join(' ')
+}
+
 /** Estimated one-rep maximum (Epley). */
 export function oneRepMax(set: DoneSet): number {
   const w = set.weight ?? 0

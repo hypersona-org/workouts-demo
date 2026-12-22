@@ -105,6 +105,10 @@ h2.display { font-size: 26px; }
   .page { padding: 28px 24px 48px; max-width: 760px; margin: 0; }
   .page.wide { max-width: 1180px; }
 }
+/* A page that puts its parts side by side once there is room for them (wide.ts has the same width). */
+@media (min-width: 1180px) {
+  .page.roomy { max-width: 1180px; }
+}
 
 /* Surfaces */
 .sheet { background: var(--sheet); border-radius: 22px; }

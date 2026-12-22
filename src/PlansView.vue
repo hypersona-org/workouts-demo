@@ -2,11 +2,13 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
+import PlanExercise from './PlanExercise.vue'
 import StateChip from './StateChip.vue'
 import StateMark from './StateMark.vue'
 import { dayStatus, type State } from './states'
 import { isoDay, monday, ordered, planWeek, weekdayName, type Gym, type Plan, type PlanDay } from './store'
-import { minutes, scheme } from './training'
+import { minutes } from './training'
+import { useWide } from './wide'
 
 const props = defineProps<{ gym: Gym }>()
 const active = computed(() => props.gym.activePlan.value)
@@ -45,7 +47,8 @@ function weekState(d: PlanDay): { state: State, detail: string } | undefined {
 const open = ref<number | undefined>(ordered(props.gym.activePlan.value?.data.days)[0]?.position)
 const toggle = (d: PlanDay) => { open.value = open.value === d.position ? undefined : d.position }
 const when = (d: PlanDay) => (d.weekdays?.length ? d.weekdays.map(weekdayName).join(', ') : 'Any day')
-const TAG: Record<string, string> = { DoubleProgression: 'Double', Linear: 'Linear', Wave: 'Wave', Percent: 'Percent' }
+// A wide screen has room for every day at once, side by side, so nothing folds.
+const wide = useWide()
 
 function activate(row: Row<Plan>) {
   for (const p of props.gym.planRows.value) if (p.data.active && p.key !== row.key) props.gym.plans.update(p.key, { active: false })
@@ -54,7 +57,7 @@ function activate(row: Row<Plan>) {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page roomy">
     <header class="head">
       <h1 class="display">Plans</h1>
       <a class="pill line new" href="#/plan/new"><Icon name="plus" :size="16" />New plan</a>
@@ -87,7 +90,16 @@ function activate(row: Row<Plan>) {
         </div>
       </a>
 
-      <section class="list">
+      <div v-if="wide" class="board">
+        <section v-for="d in days(active.data)" :key="d.position" class="list plan-day" :class="{ next: weekState(d)?.detail === 'today' }" :aria-label="d.name">
+          <header class="day-top">
+            <div class="stack grow"><h2 class="display">{{ d.name }}</h2><span class="mut small">{{ when(d) }}</span></div>
+            <StateChip v-if="weekState(d)" :state="weekState(d)!.state" :detail="weekState(d)!.detail" class="day-chip" />
+          </header>
+          <PlanExercise v-for="e in ordered(d.exercises)" :key="e.position" :gym="gym" :planned="e" muscles />
+        </section>
+      </div>
+      <section v-else class="list">
         <template v-for="d in days(active.data)" :key="d.position">
           <button class="row day" type="button" :aria-expanded="open === d.position" @click="toggle(d)">
             <div class="stack grow"><span class="title">{{ d.name }}</span><span class="meta">{{ when(d) }} · {{ d.exercises?.length ?? 0 }} exercises</span></div>
@@ -95,11 +107,7 @@ function activate(row: Row<Plan>) {
             <Icon :name="open === d.position ? 'up' : 'down'" :size="18" class="mut" />
           </button>
           <template v-if="open === d.position">
-            <a v-for="e in ordered(d.exercises)" :key="e.position" class="row item" :href="`#/log/${encodeURIComponent(gym.exercise(e.exercise)?.key ?? '')}`">
-              <span class="grow strong">{{ e.name ?? gym.exercise(e.exercise)?.data.name ?? 'Missing exercise' }}</span>
-              <span class="num scheme">{{ scheme(e) }}</span>
-              <span class="tag" :class="e.curve">{{ TAG[e.curve] }}</span>
-            </a>
+            <PlanExercise v-for="e in ordered(d.exercises)" :key="e.position" :gym="gym" :planned="e" />
           </template>
         </template>
       </section>
@@ -123,7 +131,6 @@ function activate(row: Row<Plan>) {
 .card { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; text-decoration: none; }
 .card .head { align-items: flex-start; }
 .title { font-size: 26px; }
-.strong { font-weight: 600; }
 .bar { display: flex; gap: 4px; }
 .bar i { flex: 1; height: 5px; border-radius: 3px; background: var(--alt); }
 .bar i.done { background: var(--volt); }
@@ -151,16 +158,18 @@ function activate(row: Row<Plan>) {
   .day > :last-child { grid-area: 1 / 3 / span 2; }
 }
 .day .title { font-size: 18px; font-family: var(--display); font-weight: 700; }
-.item { padding: 14px 16px; }
-.scheme { font-size: 18px; color: var(--ink); }
-.tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--alt); min-width: 52px; text-align: center; }
-.tag.DoubleProgression { color: var(--volt); }
-.tag.Linear { color: var(--coral); }
-.tag.Wave { color: var(--sky); }
-.tag.Percent { color: var(--ink); }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 20px; align-items: start; }
+.day-top { display: flex; align-items: flex-start; gap: 10px; padding: 18px 18px 14px; }
+.day-top .stack { flex: 1; min-width: 0; }
+.day-top h2 { font-size: 24px; overflow-wrap: anywhere; }
+.plan-day.next { outline: 1.5px solid var(--volt-line); }
+.plan-day .row { border-top: 1px solid var(--line); }
 .link { text-decoration: none; }
 @media (min-width: 960px) {
   .cell { padding: 14px 0; }
   .cell b { font-size: 16px; }
+}
+@media (min-width: 1180px) {
+  .card { padding: 22px; }
 }
 </style>
