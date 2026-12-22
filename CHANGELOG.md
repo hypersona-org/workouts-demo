@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/hypersona-org/workouts-demo/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** use the width of a wide window ([#56](https://github.com/hypersona-org/workouts-demo/issues/56)) ([5878826](https://github.com/hypersona-org/workouts-demo/commit/58788264d15cbcefcabbc1d0451c96f3b67d9026))
+
+
+### Bug Fixes
+
+* **ui:** start the right workout, disconnect on a phone, clear connect notes ([#54](https://github.com/hypersona-org/workouts-demo/issues/54)) ([286bb8e](https://github.com/hypersona-org/workouts-demo/commit/286bb8eaa6a2a5c4f8ffea9757386ce753fcc223))
+
 ## [1.1.0](https://github.com/hypersona-org/workouts-demo/compare/v1.0.0...v1.1.0) (2026-12-16)
 
 
