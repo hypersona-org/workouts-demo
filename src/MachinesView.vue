@@ -46,7 +46,7 @@ function remove() {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page roomy">
     <header class="head">
       <div class="stack">
         <h1 class="display">Machines</h1>
@@ -61,7 +61,7 @@ function remove() {
       <a class="btn primary" href="#/scan"><Icon name="scan" :size="18" />Scan a machine</a>
     </section>
 
-    <div v-else class="list">
+    <div v-else class="list machines">
       <button v-for="r in gym.exerciseRows.value" :key="r.key" class="row" type="button" @click="edit(r)">
         <span class="glyph" :class="{ on: how(r.data) === 'Read from the code' }"><Icon :name="r.data.codes?.length ? 'qr' : 'machines'" :size="18" /></span>
         <div class="stack grow"><span class="title">{{ r.data.name }}</span><span class="meta">{{ machineLabel(r.data) }} · {{ how(r.data) }}</span></div>
@@ -100,6 +100,11 @@ function remove() {
 </template>
 
 <style scoped>
+@media (min-width: 1180px) {
+  .machines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; background: none; border-radius: 0; overflow: visible; }
+  .machines .row { border: 0; border-radius: 20px; background: var(--sheet); padding: 18px; }
+  .machines .row:hover { background: var(--alt); }
+}
 .add { padding: 8px 14px; }
 .glyph { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--alt); color: var(--mut); flex: none; }
 .glyph.on { color: var(--volt); }

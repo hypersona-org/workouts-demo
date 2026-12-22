@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextTarget, project, roundTo, weekOf, type Prescription } from './curves'
+import { sparkline, topWeights, nextTarget, project, roundTo, weekOf, type Prescription } from './curves'
 import { exerciseName, findByCode, readCode } from './codes'
 
 const double: Prescription = { sets: 3, repsMin: 10, repsMax: 15, weight: 25, increment: 2.5, curve: 'DoubleProgression' }
@@ -54,6 +54,19 @@ describe('projection and helpers', () => {
   })
   it('counts weeks from the plan start', () => {
     expect(weekOf('2026-11-16T00:00:00Z', new Date('2026-12-01T12:00:00Z'))).toBe(2)
+  })
+})
+
+describe('how a machine went so far', () => {
+  const session = (weight: number | undefined, reps: number) => ({ date: '2026-12-01', sets: [{ weight, reps }, { weight, reps: reps - 1 }] })
+  it('takes the best set of each of the last sessions, and leaves out those without a weight', () => {
+    expect(topWeights([session(20, 12), session(undefined, 10), session(22.5, 8)])).toEqual([{ weight: 20, reps: 12 }, { weight: 22.5, reps: 8 }])
+    expect(topWeights([session(20, 12), session(22.5, 10), session(25, 8)], 2).map((t) => t.weight)).toEqual([22.5, 25])
+    expect(topWeights([])).toEqual([])
+  })
+  it('draws the weights as a line from left to right, the heaviest at the top', () => {
+    expect(sparkline([20, 25, 30], 200, 34)).toBe('M4.0 30.0 L100.0 17.0 L196.0 4.0')
+    expect(sparkline([20, 20], 200, 34)).toBe('M4.0 30.0 L196.0 30.0')
   })
 })
 
