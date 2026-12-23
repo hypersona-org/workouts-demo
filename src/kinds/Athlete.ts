@@ -18,7 +18,7 @@ export const athleteShape: ShapeBinding<Athlete> = {
   iri: "https://app.hypersona.org/shapes/laurens/workouts@1.0.0#Athlete",
   targetClass: "http://hl7.org/fhir/Patient",
   properties: {
-    birthDate: {"iri":"http://hl7.org/fhir/birthDate","kind":"string","required":false},
+    birthDate: {"iri":"http://hl7.org/fhir/birthDate","kind":"date","required":false},
     gender: {"iri":"http://hl7.org/fhir/gender","kind":"enum","required":false,"values":{"Female":"http://hl7.org/fhir/administrative-gender#female","Male":"http://hl7.org/fhir/administrative-gender#male","Other":"http://hl7.org/fhir/administrative-gender#other","Unknown":"http://hl7.org/fhir/administrative-gender#unknown"}},
     experience: {"iri":"https://app.hypersona.org/shapes/laurens/workouts/vocab#experience","kind":"enum","required":false,"values":{"New":"https://app.hypersona.org/shapes/laurens/workouts/vocab#New","UnderAYear":"https://app.hypersona.org/shapes/laurens/workouts/vocab#UnderAYear","Years":"https://app.hypersona.org/shapes/laurens/workouts/vocab#Years"}},
   },
