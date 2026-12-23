@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/hypersona-org/workouts-demo/compare/v1.2.0...v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.14.0, so offline changes in a second tab are kept ([#57](https://github.com/hypersona-org/workouts-demo/issues/57)) ([81e152c](https://github.com/hypersona-org/workouts-demo/commit/81e152c137173f084efce55d5999bccacdc299c2))
+* **kinds:** type the birth date as a date ([#59](https://github.com/hypersona-org/workouts-demo/issues/59)) ([21ccee8](https://github.com/hypersona-org/workouts-demo/commit/21ccee8a44815481315db451777f41feaa2c403b))
+
 ## [1.2.0](https://github.com/hypersona-org/workouts-demo/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
