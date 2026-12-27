@@ -189,7 +189,6 @@ const OTHERS: [string, string][] = [
 /* Kept together: on a narrow phone the line breaks before them, never before the dot. */
 .so-made-where { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 .so-hypersona { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font: 700 19px/22px 'Chivo', var(--body); letter-spacing: -0.02em; }
-.so-hypersona img { filter: invert(1); }
 .so-tm { flex-basis: 100%; margin: 0; color: var(--sub); font-size: 12px; font-weight: 400; }
 
 /* Between a tablet and a wide screen the window would be too small to read: only the card and the note stay. */
