@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/hypersona-org/workouts-demo/compare/v1.2.2...v1.3.0) (2026-12-27)
+
+
+### Features
+
+* show the small Hypersona mark on the signed-out page ([#64](https://github.com/hypersona-org/workouts-demo/issues/64)) ([2c310ca](https://github.com/hypersona-org/workouts-demo/commit/2c310ca2d3837ab4df5ee6e49dc08afe123d91c7))
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.17.0, so the Connect button shows the small mark ([#66](https://github.com/hypersona-org/workouts-demo/issues/66)) ([866faa7](https://github.com/hypersona-org/workouts-demo/commit/866faa790e72413dda65ff162e6827bdef2b6b29))
+
 ## [1.2.2](https://github.com/hypersona-org/workouts-demo/compare/v1.2.1...v1.2.2) (2026-12-26)
 
 
