@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/hypersona-org/workouts-demo/compare/v1.2.1...v1.2.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.15.0, so connecting again keeps the persona ([#62](https://github.com/hypersona-org/workouts-demo/issues/62)) ([00043e5](https://github.com/hypersona-org/workouts-demo/commit/00043e5273609c64c8f1f2d06c90f8d46595a287))
+
 ## [1.2.1](https://github.com/hypersona-org/workouts-demo/compare/v1.2.0...v1.2.1) (2026-12-23)
 
 
