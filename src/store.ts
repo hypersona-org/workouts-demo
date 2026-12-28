@@ -105,24 +105,36 @@ async function gives(client: Client, shape: string): Promise<boolean> {
   }
 }
 
-/** Opens the measurements once the connection gives them. The device remembers that, so they open offline too. */
-function openMeasurements(client: Client, storage: string, onLost: () => void): Measurements {
+/**
+ * Opens the measurements once the connection gives them. The device remembers that, so they open offline too. When the
+ * connection stops giving them, their copy leaves the device: the kind is sensitive. A weight still waiting to be sent
+ * goes with it, because Hypersona would refuse it. Exported for store.test.ts.
+ */
+export function openMeasurements(client: Client, storage: string, onLost: () => void): Measurements {
   const remembered = `pulse.measurements ${storage}`
   const access = shallowRef<Access>('unknown')
   const synced = shallowRef<Synced<Measurement>>()
   const openSynced = () => openSync(client, measurementShape, { container: 'Measurements', onAuthRequired: onLost })
   let known = () => {}
   const ready = new Promise<void>((resolve) => { known = resolve })
+  let cleared: Promise<unknown> = Promise.resolve()
   const allow = (given: boolean) => {
     access.value = given ? 'given' : 'ask'
     if (!given) {
       localStorage.removeItem(remembered)
+      const open = synced.value
+      synced.value = undefined
+      if (open) cleared = open.disconnect().catch(() => undefined)
       known()
       return
     }
     localStorage.setItem(remembered, 'yes')
-    synced.value ??= openSynced()
-    void synced.value.ready.then(known, known)
+    // After the copy is cleared, or clearing it would take the new one along.
+    void cleared.then(() => {
+      if (access.value !== 'given') return
+      synced.value ??= openSynced()
+      void synced.value.ready.then(known, known)
+    })
   }
   const check = () => gives(client, measurementShape.iri).then(allow, (error: unknown) => {
     if (error instanceof LwsError && error.status === 401) onLost()
@@ -135,6 +147,7 @@ function openMeasurements(client: Client, storage: string, onLost: () => void): 
     async ask() { location.assign((await session.start()).href) },
     async disconnect() {
       localStorage.removeItem(remembered)
+      await cleared
       // Also when they were not open: another tab may have kept a copy of them.
       await (synced.value ?? openSynced()).disconnect()
     },
@@ -204,7 +217,7 @@ export function gymOf(name: string, collections: Collections, signOut: () => voi
     void s.ready.catch(() => undefined).then(refresh)
   }
   all.forEach(follow)
-  watch(measurements.synced, (s) => { if (s) follow(s) }, { immediate: true })
+  watch(measurements.synced, (s, was) => { if (s) follow(s); else if (was) refresh() }, { immediate: true })
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); refresh() })
 
   const exercise = (ref: string | undefined) =>
@@ -250,7 +263,9 @@ export function gymOf(name: string, collections: Collections, signOut: () => voi
     latest: (kind) => [...measurementRows.value].reverse().find((m) => m.data.kind === kind),
     mayMeasure: measurements.access,
     askToMeasure: () => measurements.ask(),
-    measure(kind, value) { measurements.synced.value?.insert({ kind, value, at: new Date().toISOString() }) },
+    measure(kind, value) {
+      if (measurements.access.value === 'given') measurements.synced.value?.insert({ kind, value, at: new Date().toISOString() })
+    },
     bodyReady: Promise.all([earlierMeasurements.ready.catch(() => undefined), measurements.ready, athletes.ready]),
     activePlan: computed(() => planRows.value.find((p) => p.data.active) ?? planRows.value[0]),
     current: computed(() => [...workoutRows.value].reverse().find((w) => !w.data.endTime)),
