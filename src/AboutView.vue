@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import type { AthleteExperience, AthleteGender } from './kinds/Athlete'
-import type { BodyMeasurement } from './kinds/BodyMeasurement'
+import type { MeasurementKind } from './kinds/Measurement'
 import { age } from './start'
 import { BASE, type Gym } from './store'
 
@@ -49,26 +49,37 @@ const years = computed(() => (born.value ? age(`${born.value}-01-01`) : undefine
 const bornOk = computed(() => born.value === undefined || (born.value > thisYear - 110 && born.value <= thisYear - 10))
 const weighed = computed(() => {
   const w = props.gym.latest('BodyWeight')
+  if (!w && !mayMeasure.value) return 'No weight saved yet'
   if (!w || touched.value.kg) return 'Weighed today'
-  const d = new Date(w.data.effective)
+  const d = new Date(w.data.at)
   return `Weighed ${d.toDateString() === new Date().toDateString() ? 'today' : 'on'} · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
 })
 
 const SEXES: { value: AthleteGender, label: string }[] = [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }, { value: 'Other', label: 'Other' }]
 const LEVELS: { value: AthleteExperience, label: string }[] = [{ value: 'New', label: 'New' }, { value: 'UnderAYear', label: 'Under a year' }, { value: 'Years', label: 'Years' }]
 
+// A weight and a height are health data: Hypersona gives them only when the person allowed them for Pulse.
+const mayMeasure = computed(() => props.gym.mayMeasure.value === 'given')
+const asking = ref(false)
+const problem = ref('')
+async function allow() {
+  asking.value = true
+  problem.value = ''
+  await props.gym.askToMeasure().catch(() => { problem.value = 'Hypersona didn’t answer. Try again when you’re online.' })
+  asking.value = false
+}
+
 const back = computed(() => (props.exerciseKey ? `#/log/${encodeURIComponent(props.exerciseKey)}` : '#/today'))
 function save() {
   if (!bornOk.value) return
-  const now = new Date().toISOString()
   // A measurement is a record of a day: a new value is a new measurement, so the history stays.
-  const measure = (code: BodyMeasurement['code'], value: number, unit: string, changed: boolean) => {
-    const last = props.gym.latest(code)
+  const measure = (kind: MeasurementKind, value: number, changed: boolean) => {
+    const last = props.gym.latest(kind)
     if (last && last.data.value === value && !changed) return
-    props.gym.measurements.insert({ code, value, unit, effective: now })
+    props.gym.measure(kind, value)
   }
-  measure('BodyWeight', kg.value, 'kg', touched.value.kg)
-  measure('BodyHeight', cm.value, 'cm', touched.value.cm)
+  measure('BodyWeight', kg.value, touched.value.kg)
+  measure('BodyHeight', cm.value, touched.value.cm)
   const data = {
     ...(born.value ? { birthDate: `${born.value}-01-01` } : {}),
     ...(sex.value ? { gender: sex.value } : {}), // tapping the chosen one again leaves it unknown
@@ -96,7 +107,13 @@ function save() {
 
     <div class="two">
       <section class="sheet pad body">
-        <div class="pickers">
+        <template v-if="gym.mayMeasure.value === 'ask'">
+          <b>Allow measurements to save your weight and height</b>
+          <p class="mut small allow">Pulse now keeps them as measurements that other health apps can use too, if you let them. They are sensitive, so Hypersona asks you first.</p>
+          <p v-if="problem" class="notice" role="alert">{{ problem }}</p>
+          <button class="btn primary" type="button" :disabled="asking" @click="allow">Continue</button>
+        </template>
+        <fieldset class="pickers" :disabled="!mayMeasure" aria-label="Weight and height">
           <div class="picker">
             <div class="top"><span>Body weight</span><span>kg</span></div>
             <input class="value" inputmode="decimal" :value="kg" aria-label="Body weight in kg" @change="typed('kg', $event)" />
@@ -107,7 +124,7 @@ function save() {
             <input class="value" inputmode="numeric" :value="cm" aria-label="Height in cm" @change="typed('cm', $event)" />
             <div class="steps"><button type="button" @click="step('cm', -1)">−1</button><button type="button" @click="step('cm', 1)">+1</button></div>
           </div>
-        </div>
+        </fieldset>
         <span class="tiny sub">{{ weighed }}</span>
       </section>
 
@@ -150,7 +167,9 @@ function save() {
 .intro { gap: 6px; }
 .lede { margin: 0; font-size: 15px; }
 .body, .about { display: flex; flex-direction: column; gap: 14px; border-radius: 24px; }
-.pickers { display: flex; gap: 10px; }
+.pickers { display: flex; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pickers:disabled { opacity: 0.45; }
+.allow { margin: 0; }
 .born { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .year { width: 96px; text-align: center; font-size: 22px; padding: 10px 12px; border-radius: 14px; background: var(--alt); border: 1px solid transparent; }
 .year:focus { outline: none; border-color: var(--volt); }

@@ -1,0 +1,10 @@
+{
+  "lockVersion": 1,
+  "dependencies": {
+    "wellbeing": {
+      "package": "https://shapehub.org/hypersona/wellbeing",
+      "version": "^1.0.0",
+      "resolved": "https://shapehub.org/hypersona/wellbeing@1.0.0"
+    }
+  }
+}

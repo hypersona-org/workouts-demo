@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { Gym } from '../src/store'
 
 // The sample data's first exercise; the memory store numbers rows in the order they are added.
 const CHEST_PRESS = '/#/log/' + encodeURIComponent('https://pod.example/exercises/1')
@@ -435,4 +436,31 @@ test('a phone shows no last time on Today', async ({ page }) => {
   await page.goto('/#/today')
   await expect(page.getByRole('heading', { name: /machines$/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Last time' })).toHaveCount(0)
+})
+
+test.describe('measurements (THU-1274)', () => {
+  test('a new weight is saved in kilograms, as a measurement of its own', async ({ page }) => {
+    await page.goto('/#/you')
+    const weight = page.getByLabel('Body weight in kg')
+    await expect(weight).toHaveValue('78')
+    await page.getByRole('button', { name: '+1' }).first().tap()
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await page.goto('/#/today')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { pulse: Gym }).pulse.measurementRows.value
+      .filter((m) => m.data.kind === 'BodyWeight').map((m) => m.data.value))).toEqual([78, 79])
+  })
+
+  for (const width of [0, 1280]) {
+    test(`a weight from before still counts, and a new one waits until it is allowed, ${width ? 'on a wide window' : 'on a phone'}`, async ({ page }) => {
+      if (width) await page.setViewportSize({ width, height: 800 })
+      await page.goto('/?ask#/you')
+      const weight = page.getByLabel('Body weight in kg')
+      await expect(weight).toHaveValue('78') // 172 lb
+      await expect(weight).toBeDisabled()
+      await page.getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(page.getByRole('alert')).toContainText('Try again when you’re online')
+      await expect(page.getByLabel('Year you were born')).toBeEnabled()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+  }
 })

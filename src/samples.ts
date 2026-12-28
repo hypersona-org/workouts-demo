@@ -54,8 +54,8 @@ export async function addSamples(gym: Gym): Promise<void> {
     weight: s.start, increment: s.increment, curve: s.curve, restSeconds: 90,
   }))
   // A made-up person's body details, so About you and first weights have something to show.
-  gym.measurements.insert({ code: 'BodyWeight', value: 78, unit: 'kg', effective: new Date().toISOString() })
-  gym.measurements.insert({ code: 'BodyHeight', value: 182, unit: 'cm', effective: new Date().toISOString() })
+  gym.measure('BodyWeight', 78)
+  gym.measure('BodyHeight', 182)
   if (!gym.athlete.value) gym.athletes.insert({ birthDate: '1985-01-01', gender: 'Male', experience: 'UnderAYear' })
   gym.plans.insert({
     name: 'Push, pull, legs', startDate: planStart.toISOString(), weeks: 8, active: true, dateCreated: new Date().toISOString(),

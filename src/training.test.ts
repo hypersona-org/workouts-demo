@@ -1,7 +1,7 @@
 import type { Row } from '@hypersona-org/sdk/sync'
 import { describe, expect, it, vi } from 'vitest'
 import type { Gym, Workout } from './store'
-import { mergeWorkouts } from './training'
+import { bodyOf, mergeWorkouts } from './training'
 
 // store.ts opens a sign-in session when it loads, which needs a browser; mergeWorkouts uses none of it.
 vi.mock('./store', () => ({ planWeek: () => [] }))
@@ -45,5 +45,19 @@ describe('merging workouts', () => {
     expect(mergeWorkouts(gym, ['a'])).toBe('a')
     expect(updates).toEqual([])
     expect(removed).toEqual([])
+  })
+})
+
+describe('what Pulse knows of the body', () => {
+  const gym = (weight: number | undefined, athlete?: object) => ({
+    latest: (kind: string) => (kind === 'BodyWeight' && weight !== undefined ? { key: 'w', data: { kind, value: weight, at: '2026-12-01T08:00:00Z' } } : undefined),
+    athlete: { value: athlete && { key: 'a', data: athlete } },
+  }) as unknown as Gym
+  it('is nothing without a body weight', () => {
+    expect(bodyOf(gym(undefined, { gender: 'Male' }))).toBeUndefined()
+  })
+  it('is the weight in kilograms to one decimal, and the details there are', () => {
+    expect(bodyOf(gym(78.04))).toEqual({ weight: 78, sex: undefined, experience: undefined, age: undefined })
+    expect(bodyOf(gym(82.46, { gender: 'Female', experience: 'New' }))).toMatchObject({ weight: 82.5, sex: 'Female', experience: 'New' })
   })
 })
