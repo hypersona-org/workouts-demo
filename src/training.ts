@@ -45,8 +45,7 @@ export function bodyOf(gym: Gym): Body | undefined {
   const w = gym.latest('BodyWeight')
   if (!w) return undefined
   const a = gym.athlete.value?.data
-  const kg = w.data.unit === '[lb_av]' ? w.data.value * 0.45359237 : w.data.value
-  return { weight: Math.round(kg * 10) / 10, sex: a?.gender, experience: a?.experience, age: age(a?.birthDate) }
+  return { weight: Math.round(w.data.value * 10) / 10, sex: a?.gender, experience: a?.experience, age: age(a?.birthDate) }
 }
 
 /** "3 × 10–15" */

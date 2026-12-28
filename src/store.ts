@@ -1,19 +1,22 @@
 // Pulse's data: exercises, workouts and plans in the person's own Hypersona, typed by the workouts package on ShapeHub.
 // There is no backend: the browser talks to Hypersona directly and keeps a copy on the device, so a gym with no signal
 // still works. Writes wait and go out when the phone is back online.
-import { OAuthError, OAuthSession, createClient } from '@hypersona-org/sdk'
+import { LwsError, OAuthError, OAuthSession, createClient, kindOf, type Client } from '@hypersona-org/sdk'
 import { openSync, type Row, type Synced } from '@hypersona-org/sdk/sync'
-import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
+import { computed, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import { exerciseShape, type Exercise } from './kinds/Exercise'
 import { planShape, type PlanDay, type PlannedExercise, type Plan } from './kinds/Plan'
 import { workoutShape, type Workout, type WorkoutSet } from './kinds/Workout'
 import { athleteShape, type Athlete } from './kinds/Athlete'
 import { bodyMeasurementShape, type BodyMeasurement } from './kinds/BodyMeasurement'
+import { measurementShape, type Measurement, type MeasurementKind } from './kinds/Measurement'
 import { weekOf, type Session } from './curves'
+import { together } from './measurements'
 
-export type { Athlete, BodyMeasurement, Exercise, Plan, PlanDay, PlannedExercise, Workout, WorkoutSet }
+export type { Athlete, Exercise, Measurement, Plan, PlanDay, PlannedExercise, Workout, WorkoutSet }
 
 export const BASE = import.meta.env.VITE_HYPERSONA ?? 'https://app.hypersona.org'
+const CONFORMS_TO = 'http://purl.org/dc/terms/conformsTo'
 
 // Sign-in sends the person back to the app's root. The app's client ID is the address of the client ID document it
 // serves next to it (scripts/client-document.mjs), unless VITE_CLIENT_ID names another, such as a local registration.
@@ -25,31 +28,58 @@ export const session = new OAuthSession({
   store: localStorage, // an installed app stays connected between visits to the gym
   // The consent page shows one purpose for the whole request, so the server refuses two different ones: name it once.
   access: [{
-    datatypes: [exerciseShape.iri, workoutShape.iri, planShape.iri, bodyMeasurementShape.iri, athleteShape.iri],
+    datatypes: [exerciseShape.iri, workoutShape.iri, planShape.iri, athleteShape.iri],
     actions: ['read', 'create', 'modify', 'delete'],
     purpose: 'Log your workouts, the machines you use, your training plans and the body details that set a first weight, in your own Hypersona',
-  }],
+  },
+  { datatypes: [measurementShape.iri], actions: ['read', 'create'] },
+  // The kind Pulse saved measurements as before: read only, nothing new is saved as it.
+  { datatypes: [bodyMeasurementShape.iri], actions: ['read'] }],
 })
 
 type Rows<T> = ShallowRef<Row<T>[]>
+
+/**
+ * Whether the connection gives measurements. `ask`: it was made before Pulse used Wellbeing's, or the person left them
+ * off, as they may with a sensitive kind. `unknown`: not known yet on this device, which needs the network once.
+ */
+export type Access = 'given' | 'ask' | 'unknown'
+
+/** The person's measurements, which open once the connection gives them. */
+export interface Measurements {
+  access: ShallowRef<Access>
+  synced: ShallowRef<Synced<Measurement> | undefined>
+  /** Settles once it is known whether the connection gives them, and they are read when it does. */
+  ready: Promise<void>
+  /** Sends the person to Hypersona to allow them. */
+  ask(): Promise<void>
+  disconnect(): Promise<void>
+}
 
 export interface Gym {
   name: string
   exercises: Synced<Exercise>
   workouts: Synced<Workout>
   plans: Synced<Plan>
-  measurements: Synced<BodyMeasurement>
   athletes: Synced<Athlete>
   exerciseRows: Rows<Exercise>
   workoutRows: Rows<Workout>
   planRows: Rows<Plan>
   pending: ShallowRef<number>
-  /** Body weight and height, oldest first. */
-  measurementRows: Rows<BodyMeasurement>
+  /** Body weight and height, oldest first, the earlier ones too. */
+  measurementRows: Rows<Measurement>
+  /** Whether Pulse may save a body weight and height. */
+  mayMeasure: ShallowRef<Access>
+  /** Sends the person to Hypersona to allow measurements. */
+  askToMeasure(): Promise<void>
+  /** Saves a measurement of now, in kilograms or centimetres. Does nothing while it is not allowed. */
+  measure(kind: MeasurementKind, value: number): void
+  /** Settles once what is stored of the person's body is read. */
+  bodyReady: Promise<unknown>
   /** The person's own details; Pulse keeps one. */
   athlete: ComputedRef<Row<Athlete> | undefined>
   /** The latest body weight and height. */
-  latest(code: BodyMeasurement['code']): Row<BodyMeasurement> | undefined
+  latest(kind: MeasurementKind): Row<Measurement> | undefined
   /** The plan the person follows now. */
   activePlan: ComputedRef<Row<Plan> | undefined>
   /** The workout started and not finished yet. */
@@ -60,6 +90,55 @@ export interface Gym {
   /** Every finished or ongoing workout's sets of one exercise, oldest first. */
   sessions(exercise: Row<Exercise>): Session[]
   disconnect(): Promise<void>
+}
+
+/** Whether the connection gives this kind to read. Hypersona answers "not found" for a kind it does not give. */
+async function gives(client: Client, shape: string): Promise<boolean> {
+  const { search } = await client.lws.storage(client.base, client.persona)
+  if (!search) return true
+  try {
+    await client.lws.search(search, { [CONFORMS_TO]: [kindOf(shape)] })
+    return true
+  } catch (error) {
+    if (error instanceof LwsError && (error.status === 403 || error.status === 404)) return false
+    throw error
+  }
+}
+
+/** Opens the measurements once the connection gives them. The device remembers that, so they open offline too. */
+function openMeasurements(client: Client, storage: string, onLost: () => void): Measurements {
+  const remembered = `pulse.measurements ${storage}`
+  const access = shallowRef<Access>('unknown')
+  const synced = shallowRef<Synced<Measurement>>()
+  const openSynced = () => openSync(client, measurementShape, { container: 'Measurements', onAuthRequired: onLost })
+  let known = () => {}
+  const ready = new Promise<void>((resolve) => { known = resolve })
+  const allow = (given: boolean) => {
+    access.value = given ? 'given' : 'ask'
+    if (!given) {
+      localStorage.removeItem(remembered)
+      known()
+      return
+    }
+    localStorage.setItem(remembered, 'yes')
+    synced.value ??= openSynced()
+    void synced.value.ready.then(known, known)
+  }
+  const check = () => gives(client, measurementShape.iri).then(allow, (error: unknown) => {
+    if (error instanceof LwsError && error.status === 401) onLost()
+  })
+  if (localStorage.getItem(remembered)) allow(true)
+  void check()
+  addEventListener('online', () => { synced.value?.retryNow(); void check() })
+  return {
+    access, synced, ready,
+    async ask() { location.assign((await session.start()).href) },
+    async disconnect() {
+      localStorage.removeItem(remembered)
+      // Also when they were not open: another tab may have kept a copy of them.
+      await (synced.value ?? openSynced()).disconnect()
+    },
+  }
 }
 
 /**
@@ -82,9 +161,11 @@ export async function open(onLost: () => void, say: (note: string) => void): Pro
   const exercises = openSync(client, exerciseShape, { container: 'Exercises', onAuthRequired: onLost })
   const workouts = openSync(client, workoutShape, { container: 'Workouts', onAuthRequired: onLost })
   const plans = openSync(client, planShape, { container: 'Plans', onAuthRequired: onLost })
-  const measurements = openSync(client, bodyMeasurementShape, { container: 'Body measurements', onAuthRequired: onLost })
+  // Read wherever they are, so no folder is made for a kind nothing new is saved as.
+  const earlierMeasurements = openSync(client, bodyMeasurementShape, { container: 'Body measurements', anywhere: true, onAuthRequired: onLost })
+  const measurements = openMeasurements(client, connection.storage, onLost)
   const athletes = openSync(client, athleteShape, { container: 'Athlete', onAuthRequired: onLost })
-  return gymOf(connection.name ?? '', { exercises, workouts, plans, measurements, athletes }, () => session.disconnect())
+  return gymOf(connection.name ?? '', { exercises, workouts, plans, measurements, earlierMeasurements, athletes }, () => session.disconnect())
 }
 
 /** The kinds Pulse keeps, each synced with the person's Hypersona. */
@@ -92,35 +173,38 @@ export interface Collections {
   exercises: Synced<Exercise>
   workouts: Synced<Workout>
   plans: Synced<Plan>
-  measurements: Synced<BodyMeasurement>
+  measurements: Measurements
+  earlierMeasurements: Synced<BodyMeasurement>
   athletes: Synced<Athlete>
 }
 
 /** The views' model over the synced kinds. Exported so the browser tests can give it collections kept in memory. */
 export function gymOf(name: string, collections: Collections, signOut: () => void): Gym {
-  const { exercises, workouts, plans, measurements, athletes } = collections
+  const { exercises, workouts, plans, measurements, earlierMeasurements, athletes } = collections
   const exerciseRows = shallowRef<Row<Exercise>[]>([])
   const workoutRows = shallowRef<Row<Workout>[]>([])
   const planRows = shallowRef<Row<Plan>[]>([])
-  const measurementRows = shallowRef<Row<BodyMeasurement>[]>([])
+  const measurementRows = shallowRef<Row<Measurement>[]>([])
   const athleteRows = shallowRef<Row<Athlete>[]>([])
   const pending = shallowRef(0)
-  const all = [exercises, workouts, plans, measurements, athletes] as const
+  const all = [exercises, workouts, plans, earlierMeasurements, athletes] as const
   const refresh = () => {
     exerciseRows.value = [...exercises.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
     workoutRows.value = [...workouts.rows.toArray].sort((a, b) => a.data.startTime.localeCompare(b.data.startTime))
     planRows.value = [...plans.rows.toArray].sort((a, b) => a.data.name.localeCompare(b.data.name))
-    measurementRows.value = [...measurements.rows.toArray].sort((a, b) => a.data.effective.localeCompare(b.data.effective))
+    measurementRows.value = together(measurements.synced.value?.rows.toArray ?? [], earlierMeasurements.rows.toArray)
     athleteRows.value = [...athletes.rows.toArray]
-    pending.value = all.reduce((n, s) => n + s.pending(), 0)
+    pending.value = all.reduce((n, s) => n + s.pending(), measurements.synced.value?.pending() ?? 0)
     relink()
   }
-  for (const s of all) {
-    const rows = s.rows as unknown as { subscribeChanges(cb: () => void): unknown } // one callback for three row types
+  const follow = (s: Pick<Synced<unknown>, 'onStatus' | 'ready'> & { rows: unknown }) => {
+    const rows = s.rows as { subscribeChanges(cb: () => void): unknown } // one callback for every row type
     rows.subscribeChanges(refresh)
     s.onStatus(refresh)
-    void s.ready.then(refresh)
+    void s.ready.catch(() => undefined).then(refresh)
   }
+  all.forEach(follow)
+  watch(measurements.synced, (s) => { if (s) follow(s) }, { immediate: true })
   addEventListener('online', () => { all.forEach((s) => s.retryNow()); refresh() })
 
   const exercise = (ref: string | undefined) =>
@@ -161,9 +245,13 @@ export function gymOf(name: string, collections: Collections, signOut: () => voi
 
   return {
     name,
-    exercises, workouts, plans, measurements, athletes, exerciseRows, workoutRows, planRows, pending, measurementRows,
+    exercises, workouts, plans, athletes, exerciseRows, workoutRows, planRows, pending, measurementRows,
     athlete: computed(() => athleteRows.value[0]),
-    latest: (code) => [...measurementRows.value].reverse().find((m) => m.data.code === code),
+    latest: (kind) => [...measurementRows.value].reverse().find((m) => m.data.kind === kind),
+    mayMeasure: measurements.access,
+    askToMeasure: () => measurements.ask(),
+    measure(kind, value) { measurements.synced.value?.insert({ kind, value, at: new Date().toISOString() }) },
+    bodyReady: Promise.all([earlierMeasurements.ready.catch(() => undefined), measurements.ready, athletes.ready]),
     activePlan: computed(() => planRows.value.find((p) => p.data.active) ?? planRows.value[0]),
     current: computed(() => [...workoutRows.value].reverse().find((w) => !w.data.endTime)),
     exercise,
@@ -175,7 +263,7 @@ export function gymOf(name: string, collections: Collections, signOut: () => voi
         .filter((s) => s.sets.length > 0)
     },
     async disconnect() {
-      await Promise.all(all.map((s) => s.disconnect()))
+      await Promise.all([measurements, ...all].map((s) => s.disconnect()))
       signOut()
     },
   }

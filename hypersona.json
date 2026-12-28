@@ -12,6 +12,12 @@
       "shape/workouts.ttl"
     ]
   },
+  "dependencies": {
+    "wellbeing": {
+      "package": "https://shapehub.org/hypersona/wellbeing",
+      "version": "^1.0.0"
+    }
+  },
   "generate": {
     "folder": "src/kinds",
     "kinds": {
@@ -19,7 +25,8 @@
       "Workout": "workouts/Workout",
       "Plan": "workouts/Plan",
       "BodyMeasurement": "workouts/BodyMeasurement",
-      "Athlete": "workouts/Athlete"
+      "Athlete": "workouts/Athlete",
+      "Measurement": "wellbeing/Measurement"
     }
   }
 }

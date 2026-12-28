@@ -4,8 +4,10 @@
 // Like the real sync, it hands the views fresh copies of every row a few times a second, as status changes and
 // server echoes do, so a view that resets what the person typed on every refresh fails here as it did on a phone.
 import type { Row, Synced } from '@hypersona-org/sdk/sync'
+import { shallowRef } from 'vue'
+import type { BodyMeasurement } from '../src/kinds/BodyMeasurement'
 import { addSamples } from '../src/samples'
-import { gymOf, type Gym } from '../src/store'
+import { gymOf, type Access, type Gym, type Measurement } from '../src/store'
 
 export * from '../src/store'
 
@@ -52,12 +54,23 @@ function memory<T>(name: string): Synced<T> {
   return synced as unknown as Synced<T>
 }
 
-/** `?empty` opens without the samples, `?signed-out` as someone who has not connected yet. */
+/** `?empty` opens without the samples, `?signed-out` as someone who has not connected yet, `?ask` as
+ * someone who saved a weight before and has not allowed measurements since. */
 export async function open(): Promise<Gym | undefined> {
   if (new URLSearchParams(location.search).has('signed-out')) return undefined
+  const ask = new URLSearchParams(location.search).has('ask')
+  const earlierMeasurements = memory<BodyMeasurement>('body')
+  if (ask) earlierMeasurements.insert({ code: 'BodyWeight', value: 172, unit: '[lb_av]', effective: '2026-11-02T08:00:00Z' })
   const gym = gymOf('Sam', {
     exercises: memory('exercises'), workouts: memory('workouts'), plans: memory('plans'),
-    measurements: memory('measurements'), athletes: memory('athletes'),
+    measurements: {
+      access: shallowRef<Access>(ask ? 'ask' : 'given'),
+      synced: shallowRef(ask ? undefined : memory<Measurement>('measurements')),
+      ready: Promise.resolve(),
+      ask: () => Promise.reject(new Error('away')),
+      disconnect: () => Promise.resolve(),
+    },
+    earlierMeasurements, athletes: memory('athletes'),
   }, () => undefined)
   if (!new URLSearchParams(location.search).has('empty')) await addSamples(gym)
   ;(window as unknown as { pulse: Gym }).pulse = gym // for tests that arrange data

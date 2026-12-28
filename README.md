@@ -33,7 +33,11 @@ The camera needs HTTPS or `localhost`. To try it on a phone, run `npm run dev --
 
 ## The shape
 
-`shape/workouts.ttl` is the `workouts` 1.0.0 package: an `Exercise` (name, brand, line, the codes it was scanned with, muscles, weight step), a `Workout` with its `WorkoutSet`s (exercise, position, reps, weight, RPE), a `Plan` with `PlanDay`s on weekdays and `PlannedExercise`s that carry the sets, rep range, start weight, step, rest and `Curve`, and the person's body details for a first weight. Those follow HL7 FHIR's terms: a `BodyMeasurement` is an Observation (`fhir:code` a LOINC code, `fhir:value` with a UCUM `fhir:unit`, `fhir:effectiveDateTime`), and an `Athlete` is a Patient with `fhir:birthDate` and `fhir:gender`, plus training experience. They use FHIR's terms in a flat form, not the full FHIR RDF format. Its IRIs are relative; `hypersona.json` names the package and the CLI resolves them against the version's address, `{base}/shapes/{developer}/workouts/1.0.0`.
+`shape/workouts.ttl` is the `workouts` 1.0.0 package: an `Exercise` (name, brand, line, the codes it was scanned with, muscles, weight step), a `Workout` with its `WorkoutSet`s (exercise, position, reps, weight, RPE), a `Plan` with `PlanDay`s on weekdays and `PlannedExercise`s that carry the sets, rep range, start weight, step, rest and `Curve`, and an `Athlete` for a first weight: `fhir:birthDate` and `fhir:gender` in a flat form, not the full FHIR RDF format, plus training experience. Its IRIs are relative; `hypersona.json` names the package and the CLI resolves them against the version's address, `{base}/shapes/{developer}/workouts/1.0.0`.
+
+Body weight and height are the `Measurement` of [`wellbeing`](https://shapehub.org/hypersona/wellbeing), a package that comes with Hypersona: what was measured, the number in kilograms or centimetres, and when. `hypersona.json` declares it under `dependencies`, and `hypersona.lock.json` pins its version. It is a sensitive kind, so Pulse works without it: About you asks for it once and says why, and until it is allowed a new weight or height cannot be saved.
+
+Until version 1.3 Pulse saved a `BodyMeasurement` of its own package, whose FHIR terms no health software could read. It still reads those, next to the new ones, and saves, changes and deletes none (`src/measurements.ts`). The kind stays in `workouts` 1.0.0, because a published version never changes.
 
 ```shell
 npx hypersona shapes build --developer laurens --base https://app.hypersona.org   # prints the Turtle it would publish
@@ -52,7 +56,7 @@ On `main`, the workflow runs `shapes pull --check` and fails when a binding diff
 
 ## How it works
 
-- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). The app asks once, with one purpose, to keep exercises, workouts and plans.
+- `OAuthSession` and the `<hypersona-connect>` button handle sign-in and consent (OAuth with PKCE). The app asks once, with one purpose, to keep exercises, workouts, plans and your details, and to read and add measurements.
 - `openSync` keeps a copy on the device, shows each change at once and stores it in the background, also offline. An exercise added offline is pointed at by its key until it is stored, then sets and plans are rewritten to its address.
 - A workout spans machines: on each one, Switch machine lists what is next in the plan day and what was done, and End workout ends the whole workout and shows its time, sets and load lifted. Today shows a workout finished today first, and the plan moves on to the next day. The machine you are on, and the values you typed, are kept on the device, so back, a locked phone or a reload return to it.
 - Every screen shows a workout in one of four states, with the same mark: planned (a ring), in progress (a volt dot), done (a check) or missed (a dash). Only the workout in progress gets the filled volt card, and while it runs a bar above the tabs leads back to the machine. `src/states.ts` decides a day's state; `StateMark` and `StateChip` draw it.

@@ -38,7 +38,7 @@ const inc = computed(() => p.value?.increment ?? 2.5)
 
 // The first time a machine has no sets and the plan names no weight, Pulse asks once about the body, for a first weight.
 const ASKED = 'pulse.asked-about-you'
-Promise.all([props.gym.measurements.ready, props.gym.athletes.ready]).then(() => {
+props.gym.bodyReady.then(() => {
   const r = row.value
   if (!r || props.gym.sessions(r).length || p.value?.weight !== undefined || bodyOf(props.gym)) return
   try { if (localStorage.getItem(ASKED)) return; localStorage.setItem(ASKED, '1') } catch { return }
