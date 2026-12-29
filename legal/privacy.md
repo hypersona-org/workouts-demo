@@ -2,8 +2,8 @@
 title: "Pulse: Privacy Notice"
 nav: "Privacy Notice"
 order: 2
-version: "1.0"
-date: 2026-12-04
+version: "1.1"
+date: 2026-12-29
 status: published
 ---
 
@@ -27,7 +27,7 @@ Thundr CommV, Sint-Lievenslaan 254/103, 9000 Gent, Belgium, company number 0778.
 | What | Where it is kept | Why |
 | --- | --- | --- |
 | What you log: exercises and the codes you scanned, workouts and their sets, plans | In your Hypersona store, and a working copy on your device | To give you the app you asked for (contract, Article 6(1)(b) GDPR) |
-| Your body details, if you give them: body weight, sex, date of birth and training experience | In your Hypersona store, and a working copy on your device | To suggest a first weight on a new machine. These are health data, so Pulse uses them only because you choose to enter them (your explicit consent, Article 9(2)(a) GDPR). They are optional. |
+| Your body details, if you give them: body weight, height, sex, date of birth and training experience | In your Hypersona store, and a working copy on your device | To suggest a first weight on a new machine. Height is only kept with your measurements: Pulse does not use it for the suggestion. These are health data, so Pulse uses them only because you choose to enter them (your explicit consent, Article 9(2)(a) GDPR). They are optional. |
 | The camera image while you scan | Only on your phone, for as long as the scan screen is open. It is never stored or sent. | To read the code on the machine |
 | The app's sign-in, and whether Pulse already asked about your body | On your device | So you do not sign in on every visit, and are asked only once |
 

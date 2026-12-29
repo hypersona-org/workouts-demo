@@ -450,6 +450,46 @@ test.describe('measurements (THU-1274)', () => {
       .filter((m) => m.data.kind === 'BodyWeight').map((m) => m.data.value))).toEqual([78, 79])
   })
 
+  const measured = (page: Page) => page.evaluate(() => (window as unknown as { pulse: Gym }).pulse.measurementRows.value
+    .map((m) => [m.data.kind, m.data.value]))
+
+  test('a weight and height nobody entered are not shown and not saved', async ({ page }) => {
+    await page.goto('/?empty#/you')
+    const weight = page.getByLabel('Body weight in kg')
+    const height = page.getByLabel('Height in cm')
+    await expect(weight).toHaveValue('')
+    await expect(height).toHaveValue('')
+    await expect(page.getByText('No weight saved yet')).toBeVisible()
+    await page.getByLabel('Year you were born').fill('1990')
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await expect(page).toHaveURL(/#\/today$/)
+    expect(await measured(page)).toEqual([])
+
+    await page.evaluate(() => { location.hash = '#/you' })
+    await expect(page.getByLabel('Year you were born')).toHaveValue('1990')
+    await height.fill('180')
+    await height.blur()
+    await height.fill('') // thought better of it
+    await height.blur()
+    await weight.fill('81,5')
+    await weight.blur()
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await expect(page).toHaveURL(/#\/today$/)
+    expect(await measured(page)).toEqual([['BodyWeight', 81.5]])
+  })
+
+  test('a stored weight that is only looked at is not saved again', async ({ page }) => {
+    await page.goto('/#/you')
+    const weight = page.getByLabel('Body weight in kg')
+    await expect(weight).toHaveValue('78')
+    await weight.fill('')
+    await weight.blur()
+    await expect(weight).toHaveValue('78')
+    await page.getByRole('button', { name: 'Save' }).tap()
+    await expect(page).toHaveURL(/#\/today$/)
+    expect(await measured(page)).toEqual([['BodyWeight', 78], ['BodyHeight', 182]])
+  })
+
   for (const width of [0, 1280]) {
     test(`a weight from before still counts, and a new one waits until it is allowed, ${width ? 'on a wide window' : 'on a phone'}`, async ({ page }) => {
       if (width) await page.setViewportSize({ width, height: 800 })
