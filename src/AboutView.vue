@@ -12,8 +12,11 @@ const props = defineProps<{ gym: Gym, exerciseKey?: string }>()
 defineEmits<{ disconnect: [] }>()
 const ACCESS = `${BASE}/admin/apps`
 
-const kg = ref(75)
-const cm = ref(175)
+// Empty until something is stored or entered: a number the person did not give is never shown as theirs, or saved.
+const kg = ref<number>()
+const cm = ref<number>()
+/** Where the first tap on a step button starts. */
+const START = { kg: 75, cm: 175 }
 const born = ref<number>()
 const sex = ref<AthleteGender>()
 const experience = ref<AthleteExperience>()
@@ -32,11 +35,21 @@ watch([() => props.gym.latest('BodyWeight'), () => props.gym.latest('BodyHeight'
 
 function step(which: 'kg' | 'cm', by: number) {
   touched.value[which] = true
-  if (which === 'kg') kg.value = Math.max(20, Math.round((kg.value + by) * 10) / 10)
-  else cm.value = Math.max(80, cm.value + by)
+  if (which === 'kg') kg.value = kg.value === undefined ? START.kg : Math.max(20, Math.round((kg.value + by) * 10) / 10)
+  else cm.value = cm.value === undefined ? START.cm : Math.max(80, cm.value + by)
 }
 function typed(which: 'kg' | 'cm' | 'born', event: Event) {
-  const v = Number((event.target as HTMLInputElement).value.replace(',', '.'))
+  const input = event.target as HTMLInputElement
+  if (which !== 'born' && input.value.trim() === '') {
+    // Emptied again: back to what is stored, and nothing new to save.
+    touched.value[which] = false
+    const stored = props.gym.latest(which === 'kg' ? 'BodyWeight' : 'BodyHeight')?.data.value
+    if (which === 'kg') kg.value = stored
+    else cm.value = stored
+    input.value = String(stored ?? '')
+    return
+  }
+  const v = Number(input.value.replace(',', '.'))
   if (!Number.isFinite(v) || v <= 0) return
   if (which === 'born') { born.value = Math.round(v); return }
   touched.value[which] = true
@@ -49,7 +62,7 @@ const years = computed(() => (born.value ? age(`${born.value}-01-01`) : undefine
 const bornOk = computed(() => born.value === undefined || (born.value > thisYear - 110 && born.value <= thisYear - 10))
 const weighed = computed(() => {
   const w = props.gym.latest('BodyWeight')
-  if (!w && !mayMeasure.value) return 'No weight saved yet'
+  if (!w && !touched.value.kg) return 'No weight saved yet'
   if (!w || touched.value.kg) return 'Weighed today'
   const d = new Date(w.data.at)
   return `Weighed ${d.toDateString() === new Date().toDateString() ? 'today' : 'on'} · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
@@ -73,10 +86,9 @@ const back = computed(() => (props.exerciseKey ? `#/log/${encodeURIComponent(pro
 function save() {
   if (!bornOk.value) return
   // A measurement is a record of a day: a new value is a new measurement, so the history stays.
-  const measure = (kind: MeasurementKind, value: number, changed: boolean) => {
-    const last = props.gym.latest(kind)
-    if (last && last.data.value === value && !changed) return
-    props.gym.measure(kind, value)
+  // Only what the person entered here is one.
+  const measure = (kind: MeasurementKind, value: number | undefined, entered: boolean) => {
+    if (entered && value !== undefined) props.gym.measure(kind, value)
   }
   measure('BodyWeight', kg.value, touched.value.kg)
   measure('BodyHeight', cm.value, touched.value.cm)
@@ -116,12 +128,12 @@ function save() {
         <fieldset class="pickers" :disabled="!mayMeasure" aria-label="Weight and height">
           <div class="picker">
             <div class="top"><span>Body weight</span><span>kg</span></div>
-            <input class="value" inputmode="decimal" :value="kg" aria-label="Body weight in kg" @change="typed('kg', $event)" />
+            <input class="value" inputmode="decimal" placeholder="–" :value="kg ?? ''" aria-label="Body weight in kg" @change="typed('kg', $event)" />
             <div class="steps"><button type="button" @click="step('kg', -1)">−1</button><button type="button" @click="step('kg', 1)">+1</button></div>
           </div>
           <div class="picker">
             <div class="top"><span>Height</span><span>cm</span></div>
-            <input class="value" inputmode="numeric" :value="cm" aria-label="Height in cm" @change="typed('cm', $event)" />
+            <input class="value" inputmode="numeric" placeholder="–" :value="cm ?? ''" aria-label="Height in cm" @change="typed('cm', $event)" />
             <div class="steps"><button type="button" @click="step('cm', -1)">−1</button><button type="button" @click="step('cm', 1)">+1</button></div>
           </div>
         </fieldset>
