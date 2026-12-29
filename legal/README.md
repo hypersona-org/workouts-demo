@@ -2,7 +2,7 @@
 
 The short terms, privacy notice and list of providers of Pulse. The build writes each as a plain page at `/legal/<file name without .md>` on the app's own address ([`scripts/legal.mjs`](../scripts/legal.mjs)), and the app's client ID document links the terms and the privacy notice.
 
-**All three are published and in force since 4 December 2026, version 1.0.**
+**All three are published. The terms and the providers are version 1.0, in force since 4 December 2026. The privacy notice is version 1.1, dated 29 December 2026, which also names height.**
 
 | File | Document | Page |
 | --- | --- | --- |
