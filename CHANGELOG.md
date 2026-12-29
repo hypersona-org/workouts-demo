@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/hypersona-org/workouts-demo/compare/v1.3.0...v1.4.0) (2026-12-29)
+
+
+### Features
+
+* save body weight and height as Wellbeing's shared Measurement ([#67](https://github.com/hypersona-org/workouts-demo/issues/67)) ([2f2c9a5](https://github.com/hypersona-org/workouts-demo/commit/2f2c9a52354e4632b492072e8ed992a1d0293a0d))
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.18.1, so a save moves a document to the version it was written for ([#69](https://github.com/hypersona-org/workouts-demo/issues/69)) ([790fb93](https://github.com/hypersona-org/workouts-demo/commit/790fb9355bc3545b9bd0fdf1b166c51642388015))
+* save a weight or height only when it was entered, and name height in the privacy notice ([#70](https://github.com/hypersona-org/workouts-demo/issues/70)) ([52110cd](https://github.com/hypersona-org/workouts-demo/commit/52110cd34ca8076d0f3c84aa220e160fcd10fc64))
+
 ## [1.3.0](https://github.com/hypersona-org/workouts-demo/compare/v1.2.2...v1.3.0) (2026-12-27)
 
 
