@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/hypersona-org/workouts-demo/compare/v1.4.0...v1.4.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** move to @hypersona-org/sdk 0.18.2, so connecting again works the first time ([#71](https://github.com/hypersona-org/workouts-demo/issues/71)) ([2accd03](https://github.com/hypersona-org/workouts-demo/commit/2accd03d1c48771dd509f56779f0b10b8781546a))
+
 ## [1.4.0](https://github.com/hypersona-org/workouts-demo/compare/v1.3.0...v1.4.0) (2026-12-29)
 
 
