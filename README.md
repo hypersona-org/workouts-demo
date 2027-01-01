@@ -16,7 +16,7 @@ It runs at https://pulse.hypersona.org against the production Hypersona.
 
 ## Run it
 
-You need Node 22 or later and an account on [app.hypersona.org](https://app.hypersona.org).
+You need Node 22.12 or later and an account on [app.hypersona.org](https://app.hypersona.org).
 
 1. `git clone https://github.com/hypersona-org/workouts-demo && cd workouts-demo && npm install`
 2. Register the app in the Developer area at `https://app.hypersona.org/admin/developer`: **Register an app**, **Hypersona hosts the client ID document**, redirect URI `http://localhost:5173/`.
