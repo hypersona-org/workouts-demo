@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/hypersona-org/workouts-demo/compare/v1.4.1...v1.4.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* take SDK 0.21.0 (HYP-166) ([#75](https://github.com/hypersona-org/workouts-demo/issues/75)) ([0bac6a9](https://github.com/hypersona-org/workouts-demo/commit/0bac6a9bce23ee92a291abf25b6ed830d7d23ae2))
+
 ## [1.4.1](https://github.com/hypersona-org/workouts-demo/compare/v1.4.0...v1.4.1) (2026-12-30)
 
 
